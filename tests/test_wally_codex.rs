@@ -847,6 +847,10 @@ fn a_streamed_turn_goes_through_end_to_end() {
         Some("Bearer test-upstream-key")
     );
     assert!(header("User-Agent").unwrap().ends_with("(codex)"));
+    // The contract carries `codex`, so the shim declares it instead of leaving
+    // the server to guess from the User-Agent alone. Regression: the header was
+    // never sent, because a comment claimed the enum had no Codex member.
+    assert_eq!(header("X-RA-Harness").as_deref(), Some("codex"));
 }
 
 #[test]
