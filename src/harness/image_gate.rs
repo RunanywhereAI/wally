@@ -347,13 +347,24 @@ mod tests {
     /// Answers every request on this socket, so a client that reuses it stays
     /// on the same accept.
     fn serve(mut socket: TcpStream, replies: usize) {
-        use std::io::{Read, Write};
+        use std::io::{ErrorKind, Read, Write};
         let _ = socket.set_read_timeout(Some(Duration::from_secs(5)));
         let mut answered = 0;
         let mut buf = [0u8; 8192];
         loop {
             match socket.read(&mut buf) {
-                Ok(0) | Err(_) => return,
+                Ok(0) => return,
+                // A read timeout is not a disconnect. Treating it as one closed
+                // the keep-alive connection whenever a busy test binary took
+                // more than the timeout between turns, which made the reuse
+                // assertion fail on the second accept instead of proving
+                // anything about the gate.
+                Err(error)
+                    if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) =>
+                {
+                    continue
+                }
+                Err(_) => return,
                 Ok(_) => {}
             }
             if answered >= replies {
