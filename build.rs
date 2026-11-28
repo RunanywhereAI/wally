@@ -317,6 +317,8 @@ fn link_native(build_env: &BTreeMap<String, String>) {
     }
 }
 
+include!("build_link_args.rs");
+
 fn read_json(path: &Path) -> serde_json::Value {
     let text = fs::read_to_string(path).unwrap_or_else(|e| {
         panic!(
@@ -373,102 +375,8 @@ fn probe_link_args(reply: &Path, target: &str, config: &str) -> Vec<String> {
     let mut args = Vec::new();
     for fragment in &fragments {
         if let Some(text) = fragment["fragment"].as_str() {
-            args.extend(
-                split_fragment(text)
-                    .into_iter()
-                    .filter(|a| !is_compile_only(a)),
-            );
+            args.extend(link_args_from(split_fragment(text)));
         }
     }
     args
-}
-
-/// GCC-style drivers get CMAKE_CXX_FLAGS on the link line too ("-O3 -DNDEBUG");
-/// harmless to a driver, fatal once passed straight to ld (the Swift host's
-/// -Xlinker path). Keep only what linking needs.
-fn is_compile_only(arg: &str) -> bool {
-    if arg.starts_with("-Wl,") {
-        return false;
-    }
-    if let Some(msvc) = arg.strip_prefix('/') {
-        return is_msvc_compile_only(msvc);
-    }
-    if matches!(arg, "-MD" | "-MDd" | "-MT" | "-MTd") {
-        return true;
-    }
-    [
-        "-D",
-        "-U",
-        "-I",
-        "-O",
-        "-g",
-        "-W",
-        "-std=",
-        "-isystem",
-        "-pedantic",
-    ]
-    .iter()
-    .any(|p| arg.starts_with(p))
-}
-
-/// MSVC spells CMAKE_CXX_FLAGS with `/` (`/DWIN32 /EHsc /O2 /Ob2 /DNDEBUG`), and
-/// `link.exe` warns LNK4044 on each one it is handed. `/D` is a define unless it
-/// is one of the linker's own `/D…` options.
-fn is_msvc_compile_only(opt: &str) -> bool {
-    const LINKER_D: [&str; 11] = [
-        "DEBUG",
-        "DEBUGTYPE",
-        "DEF",
-        "DEFAULTLIB",
-        "DELAY",
-        "DELAYLOAD",
-        "DELAYSIGN",
-        "DEPENDENTLOADFLAG",
-        "DLL",
-        "DRIVER",
-        "DYNAMICBASE",
-    ];
-    if let Some(define) = opt.strip_prefix('D') {
-        let name = define.split([':', '=']).next().unwrap_or(define);
-        let head = format!("D{name}").to_ascii_uppercase();
-        return !LINKER_D.iter().any(|l| head == *l);
-    }
-    matches!(
-        opt,
-        "GR" | "GR-" | "MD" | "MDd" | "MT" | "MTd" | "Zi" | "Z7" | "utf-8" | "bigobj" | "MP"
-    ) || opt.starts_with("EH")
-        || opt.starts_with("std:")
-        || (opt.starts_with('O') && opt.len() <= 3 && !opt.contains(':'))
-        || (opt.len() == 2 && opt.starts_with('W') && opt.as_bytes()[1].is_ascii_digit())
-}
-
-/// A file API fragment can hold several arguments ("-framework IOKit",
-/// "kernel32.lib user32.lib"); CMake double-quotes an argument with spaces.
-fn split_fragment(text: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut current = String::new();
-    let mut quoted = false;
-    let mut any = false;
-    for c in text.chars() {
-        match c {
-            '"' => {
-                quoted = !quoted;
-                any = true;
-            }
-            c if c.is_whitespace() && !quoted => {
-                if any {
-                    out.push(std::mem::take(&mut current));
-                    any = false;
-                }
-            }
-            c => {
-                current.push(c);
-                any = true;
-            }
-        }
-    }
-    if any {
-        out.push(current);
-    }
-    out
 }
