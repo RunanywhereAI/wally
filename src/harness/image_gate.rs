@@ -351,6 +351,7 @@ mod tests {
         let _ = socket.set_read_timeout(Some(Duration::from_secs(5)));
         let mut answered = 0;
         let mut buf = [0u8; 8192];
+        let mut pending: Vec<u8> = Vec::new();
         loop {
             match socket.read(&mut buf) {
                 Ok(0) => return,
@@ -365,8 +366,28 @@ mod tests {
                     continue
                 }
                 Err(_) => return,
-                Ok(_) => {}
+                Ok(n) => pending.extend_from_slice(&buf[..n]),
             }
+
+            // Only answer once a whole request is here. The request can arrive
+            // in pieces (a socket read is not a message boundary), and
+            // replying to a half-read request makes the client reset the
+            // connection instead of reusing it -- which showed up as a second
+            // accept under load and looked like the gate opening a new one.
+            let Some(head_end) = pending.windows(4).position(|w| w == b"\r\n\r\n") else {
+                continue;
+            };
+            let head = String::from_utf8_lossy(&pending[..head_end]).to_ascii_lowercase();
+            let content_length: usize = head
+                .lines()
+                .find_map(|line| line.strip_prefix("content-length:"))
+                .and_then(|value| value.trim().parse().ok())
+                .unwrap_or(0);
+            if pending.len() < head_end + 4 + content_length {
+                continue;
+            }
+            pending.drain(..head_end + 4 + content_length);
+
             if answered >= replies {
                 return;
             }

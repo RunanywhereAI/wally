@@ -15,6 +15,7 @@ pub mod deepsec;
 pub mod harness;
 pub mod hosted;
 pub mod image_gate;
+pub mod launch_retry;
 pub mod local_models;
 pub mod opencode;
 pub mod openwork;

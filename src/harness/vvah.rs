@@ -9,13 +9,13 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
 
 use crate::account::{self, ConsoleClient};
 use crate::io::output as out;
 
 use super::harness::confirm;
 use super::hosted::{self, CLOUD_KEY_VARIABLE};
+use super::launch_retry::retry_busy;
 
 /// The VVAH release this launcher installs and runs.
 pub const PINNED_VERSION: &str = "1.5.1";
@@ -483,21 +483,6 @@ pub fn find_supported_python() -> Option<(PathBuf, u32, u32)> {
         }
     }
     None
-}
-
-fn retry_busy<T>(mut start: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
-    let mut attempts = 0;
-    loop {
-        match start() {
-            Err(error)
-                if error.kind() == std::io::ErrorKind::ExecutableFileBusy && attempts < 40 =>
-            {
-                attempts += 1;
-                std::thread::sleep(Duration::from_millis(25));
-            }
-            other => return other,
-        }
-    }
 }
 
 fn find_on_path(name: &str) -> Option<PathBuf> {
