@@ -990,8 +990,15 @@ fn real_transport(request: &HttpRequest) -> Result<HttpResponse, HttpFailure> {
     let mut headers = BTreeMap::new();
     for (name, value) in response.headers() {
         if let Ok(text) = value.to_str() {
-            // HeaderName is always lower-cased by the http crate already.
-            headers.insert(name.as_str().to_string(), text.to_string());
+            // HeaderName is always lower-cased by the http crate already. A
+            // repeated field keeps the first value rather than replacing it:
+            // these are single-valued fields, a duplicate is invalid, and the
+            // caller acts on this one (a second Retry-After must not shorten
+            // the console's own backoff). The transport's `header_lookup`
+            // reads the same way.
+            headers
+                .entry(name.as_str().to_string())
+                .or_insert_with(|| text.to_string());
         }
     }
     let mut received = HttpResponse {
@@ -2398,6 +2405,71 @@ pub fn who_am_i(console_url: &str, token: &str) -> Result<Identity, String> {
 
 #[cfg(test)]
 mod tests {
+    /// A repeated response header must not silently replace the first one.
+    ///
+    /// The header block is collected into a BTreeMap whose `insert` replaces,
+    /// so a second `Retry-After` overwrote the console's own answer. HTTP
+    /// treats that field as single-valued and its own RFC says a duplicate is
+    /// invalid, so the safe reading is the one already recorded -- which is
+    /// also what the transport's own `header_lookup` does, since its headers
+    /// are a Vec and it takes the first match.
+    #[test]
+    fn a_repeated_header_keeps_the_first_value() {
+        use std::io::{BufRead, BufReader, Write};
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let Ok((mut stream, _)) = listener.accept() else {
+                return;
+            };
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut line = String::new();
+            if reader.read_line(&mut line).unwrap_or(0) == 0 {
+                return;
+            }
+            loop {
+                let mut header = String::new();
+                if reader.read_line(&mut header).unwrap_or(0) == 0 {
+                    return;
+                }
+                if header.trim_end().is_empty() {
+                    break;
+                }
+            }
+            // The console's own answer first, then a conflicting duplicate,
+            // which is what a header looks like on the wire when sent twice.
+            let response = "HTTP/1.1 429 Too Many Requests\r\n\
+                Retry-After: 30\r\n\
+                Retry-After: 1\r\n\
+                Content-Type: application/json\r\n\
+                Content-Length: 2\r\n\
+                Connection: close\r\n\r\n{}";
+            let _ = stream.write_all(response.as_bytes());
+            let _ = stream.flush();
+            let _ = &mut reader;
+        });
+
+        let request = super::HttpRequest {
+            method: "GET".to_string(),
+            url: format!("http://127.0.0.1:{port}/v1/models"),
+            body: String::new(),
+            bearer_token: "test-token".to_string(),
+            timeout_ms: 5_000,
+        };
+        let response = match super::real_transport(&request) {
+            Ok(response) => response,
+            Err(error) => panic!("the console answers: {}", error.message),
+        };
+        assert_eq!(response.status, 429);
+        assert_eq!(
+            response.retry_after_seconds(),
+            30,
+            "the console's own Retry-After was replaced by the duplicate"
+        );
+    }
+
     use std::collections::HashMap;
     use std::time::Duration;
 
