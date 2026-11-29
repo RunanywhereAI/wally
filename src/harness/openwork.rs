@@ -28,6 +28,7 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 
 use crate::io::json::dump;
+use crate::util::is_executable;
 
 use super::catalog_models::CatalogModel;
 use super::opencode::open_code_provider;
@@ -252,18 +253,6 @@ pub fn app_at(path: &Path) -> Option<OpenWorkApp> {
             .then(|| OpenWorkApp::Bundle(path.to_path_buf()));
     }
     is_executable(path).then(|| OpenWorkApp::Executable(path.to_path_buf()))
-}
-
-#[cfg(unix)]
-fn is_executable(path: &Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::metadata(path)
-        .is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
-}
-
-#[cfg(not(unix))]
-fn is_executable(path: &Path) -> bool {
-    path.is_file()
 }
 
 #[cfg(target_os = "macos")]

@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use crate::account::{self, ConsoleClient};
 use crate::io::output as out;
+use crate::util::is_executable;
 
 use super::harness::confirm;
 use super::hosted::{self, CLOUD_KEY_VARIABLE};
@@ -432,24 +433,6 @@ pub fn install_command(dir: &Path, python: &Path) -> String {
         shell_word(&venv.display().to_string()),
         shell_word(&pip.display().to_string())
     )
-}
-
-fn is_executable(path: &Path) -> bool {
-    let Ok(metadata) = std::fs::metadata(path) else {
-        return false;
-    };
-    if !metadata.is_file() {
-        return false;
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        metadata.permissions().mode() & 0o111 != 0
-    }
-    #[cfg(not(unix))]
-    {
-        true
-    }
 }
 
 pub fn probe_python_at(program: &Path) -> Option<(u32, u32)> {
