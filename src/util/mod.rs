@@ -1,5 +1,7 @@
 //! Small process-wide helpers.
 
+use std::path::Path;
+
 pub mod hush;
 pub mod interrupt;
 pub mod junction;
@@ -23,6 +25,32 @@ pub fn getenv(name: &str) -> Option<String> {
 /// `getenv`, or the empty string — the shape most C++ call sites used.
 pub fn getenv_or_empty(name: &str) -> String {
     getenv(name).unwrap_or_default()
+}
+
+/// Whether `path` is a regular file this process may execute.
+///
+/// A directory that happens to carry the executable bit is not executable here,
+/// and a missing path is a plain `false` rather than an error. Four harness
+/// modules grew their own copy of this check (deepsec, vvah, shannon,
+/// openwork); they agreed on behaviour but not on spelling, including one that
+/// answered `path.is_file()` off unix. Declared once so a path that cannot be
+/// run cannot be "executable" on any one platform only.
+pub fn is_executable(path: &Path) -> bool {
+    let Ok(metadata) = std::fs::metadata(path) else {
+        return false;
+    };
+    if !metadata.is_file() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        metadata.permissions().mode() & 0o111 != 0
+    }
+    #[cfg(not(unix))]
+    {
+        true
+    }
 }
 
 /// One lock for every unit test in this library that touches a real
@@ -210,5 +238,39 @@ mod tests {
 
         // Must return a guard, not panic or deadlock.
         let _lock = env_lock::lock();
+    }
+
+    #[test]
+    fn is_executable_wants_a_regular_file_with_an_execute_bit() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let plain = dir.path().join("plain");
+        std::fs::write(&plain, b"").expect("write plain");
+        let executable = dir.path().join("executable");
+        std::fs::write(&executable, b"").expect("write executable");
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o755))
+                .expect("chmod executable");
+            assert!(is_executable(&executable), "0o755 regular file");
+            assert!(!is_executable(&plain), "regular file without any x bit");
+            // A directory carrying the execute bit is not a program. This is
+            // the case the copies agreed on only by accident -- one of them
+            // answered  off unix and merely  on it.
+            std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o755))
+                .expect("chmod dir");
+            assert!(!is_executable(dir.path()), "a directory is not executable");
+        }
+        #[cfg(not(unix))]
+        {
+            assert!(is_executable(&executable));
+            assert!(is_executable(&plain), "no execute bit to read off unix");
+        }
+
+        assert!(
+            !is_executable(&dir.path().join("absent")),
+            "a missing path is false, not an error"
+        );
     }
 }

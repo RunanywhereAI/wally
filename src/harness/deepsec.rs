@@ -13,10 +13,10 @@ use std::time::{Duration, Instant};
 
 use serde_json::json;
 
+use super::hosted::{self, CLOUD_KEY_VARIABLE};
 use crate::account::{self, ConsoleClient};
 use crate::io::output as out;
-
-use super::hosted::{self, CLOUD_KEY_VARIABLE};
+use crate::util::is_executable;
 
 /// The DeepSec release this launcher was written against.
 pub const PINNED_VERSION: &str = "2.3.10";
@@ -297,24 +297,6 @@ impl Runner {
             Runner::Installed(_) => Vec::new(),
             Runner::Npx(_) => vec!["--yes".to_string(), format!("{PACKAGE}@{PINNED_VERSION}")],
         }
-    }
-}
-
-fn is_executable(path: &Path) -> bool {
-    let Ok(metadata) = std::fs::metadata(path) else {
-        return false;
-    };
-    if !metadata.is_file() {
-        return false;
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        metadata.permissions().mode() & 0o111 != 0
-    }
-    #[cfg(not(unix))]
-    {
-        true
     }
 }
 

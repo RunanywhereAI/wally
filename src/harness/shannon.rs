@@ -28,6 +28,7 @@ use serde_json::{json, Value};
 use crate::account::{self, ConsoleClient, IdentityResult};
 use crate::io::json::dump_pretty;
 use crate::io::output as out;
+use crate::util::is_executable;
 
 use super::catalog_models::{account_models_with, CatalogModel};
 use super::harness::{
@@ -333,24 +334,6 @@ impl Runner {
             Runner::Installed(_) => Vec::new(),
             Runner::Npx(_) => vec!["--yes".to_string(), format!("{PACKAGE}@{PINNED_VERSION}")],
         }
-    }
-}
-
-fn is_executable(path: &Path) -> bool {
-    let Ok(metadata) = std::fs::metadata(path) else {
-        return false;
-    };
-    if !metadata.is_file() {
-        return false;
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        metadata.permissions().mode() & 0o111 != 0
-    }
-    #[cfg(not(unix))]
-    {
-        true
     }
 }
 
