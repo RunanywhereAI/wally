@@ -2067,9 +2067,18 @@ mod tests {
         // A server route that never answers; stop_handle().stop() must
         // unblock the client's read instead of hanging until the read
         // timeout.
+        //
+        // The handler sleep only keeps the read blocked; what has to hold is
+        // that `send()` returns *before* the read timeout. Asserting
+        // `result.is_err()` alone does not say that: the read timeout produces
+        // the same `Err`, so a `stop()` that does nothing still passes it once
+        // the read runs out. The elapsed check below is what separates an
+        // unblocked read from a timed-out one -- measured here, a void `stop()`
+        // takes ~7s to reach the same `Err`, against ~2s when the socket is
+        // actually shut down.
         let mut server = Server::new();
         server.route("GET", "/hang", |_req, _res, _peer| {
-            std::thread::sleep(Duration::from_secs(30));
+            std::thread::sleep(Duration::from_secs(2));
         });
         let (mut handle, port) = server.bind_and_run("127.0.0.1").unwrap();
 
@@ -2084,8 +2093,15 @@ mod tests {
             thread::sleep(Duration::from_millis(200));
             stop.stop();
         });
+        let started = Instant::now();
         let result = client.send(&Request::get("/hang"), None, None);
+        let elapsed = started.elapsed();
         assert!(result.is_err());
+        assert!(
+            elapsed < Duration::from_secs(4),
+            "stop() must unblock the read, not let it run to the 30s read \
+             timeout; send() returned after {elapsed:?}"
+        );
         stopper.join().unwrap();
         handle.stop();
     }

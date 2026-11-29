@@ -497,9 +497,14 @@ mod tests {
         // The server never answers; reader_gone is true from the very start
         // (prefill), and id_wait is short, so the watch must stop the
         // upstream and name the abandon with an empty request id.
+        //
+        // The handler sleep only needs to outlast the 100ms `id_wait` so the
+        // abandon is named while the read is still blocked. `ServerHandle::stop()`
+        // joins every connection thread, so matching it to the read timeout
+        // makes teardown wait out a deadline the assertion already met.
         let mut server = Server::new();
         server.route("POST", "/chat", |_req, _res, _peer| {
-            std::thread::sleep(Duration::from_secs(30));
+            std::thread::sleep(Duration::from_secs(2));
         });
         let (mut handle, port) = server.bind_and_run("127.0.0.1").unwrap();
         let pool = UpstreamPool::new(options(format!("http://127.0.0.1:{port}")));
@@ -523,7 +528,9 @@ mod tests {
             id_wait: Duration::from_millis(100),
             ..Default::default()
         };
+        let started = Instant::now();
         let result = post_watched(&mut lease, call);
+        let elapsed = started.elapsed();
 
         assert!(result.abandoned);
         assert!(!result.received_any);
@@ -533,6 +540,17 @@ mod tests {
         assert!(
             calls[0].2,
             "the reader left before headers arrived: a prefill abandon"
+        );
+        drop(calls);
+        // The abandon is named after `id_wait` (100ms) either way; what the
+        // watch's `stop_handle.stop()` adds is that the read does not run on to
+        // the client's read timeout. `post_watched` returns only once that read
+        // ends, so the elapsed time is the evidence: ~200ms when the socket is
+        // dropped, ~5s (the test client's read timeout) when it is not.
+        assert!(
+            elapsed < Duration::from_secs(2),
+            "the watch must stop the upstream instead of letting the read run \
+             to the client's read timeout; post_watched returned after {elapsed:?}"
         );
         handle.stop();
     }
