@@ -17,6 +17,7 @@ use crate::account::{self, ConsoleClient};
 use crate::io::output as out;
 
 use super::hosted::{self, CLOUD_KEY_VARIABLE};
+use super::launch_retry::retry_busy;
 
 /// The DeepSec release this launcher was written against.
 pub const PINNED_VERSION: &str = "2.3.10";
@@ -367,21 +368,6 @@ pub fn parse_version(output: &str) -> Option<String> {
                     .then(|| word.to_string())
             })
         })
-}
-
-fn retry_busy<T>(mut start: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
-    let mut attempts = 0;
-    loop {
-        match start() {
-            Err(error)
-                if error.kind() == std::io::ErrorKind::ExecutableFileBusy && attempts < 40 =>
-            {
-                attempts += 1;
-                std::thread::sleep(Duration::from_millis(25));
-            }
-            other => return other,
-        }
-    }
 }
 
 pub fn probe_version(deepsec: &Path) -> Option<String> {

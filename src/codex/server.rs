@@ -11,7 +11,10 @@ use crate::anthropic::translate::{
     UpstreamFailureBody, MAX_IMAGES_PER_REQUEST,
 };
 use crate::codex::translate::{self, error_body, failure_code, StreamState};
-use crate::harness::{fit_reasoning_effort, text_only_ids, CatalogModel, Endpoint};
+use crate::harness::{
+    fit_reasoning_effort, harness_header_value, text_only_ids, CatalogModel, DeclaredHarness,
+    Endpoint, HARNESS_HEADER,
+};
 use crate::io::output::{error_line, status_line};
 use crate::net::decompress::Decoder;
 use crate::net::http1::{ResponseWriter, Server, ServerHandle, ServerRequest};
@@ -362,9 +365,10 @@ fn stop_running_instance() {
     runtime.upstream.drain_cancels();
 }
 
-/// The `User-Agent` sent upstream. The contract's `Harness` enum has no Codex
-/// member, so there is no `X-RA-Harness` to declare; the agent string names it
-/// the way `upstream_user_agent` names the others.
+/// The `User-Agent` sent upstream. It names the harness the way
+/// `upstream_user_agent` names the others; the `X-RA-Harness` header comes from
+/// that same function, because the contract does carry `codex`
+/// (`Harness::KCodex`, added with release 2's contract family).
 pub fn upstream_user_agent() -> String {
     format!("wally/{} (codex)", crate::WALLY_VERSION)
 }
@@ -405,7 +409,13 @@ pub fn start(
             log_tag: "codex",
             stopping: AtomicBool::new(false),
             cancels: relay::cancel_worker(&upstream.console_url, &upstream.api_key),
-            headers: vec![("User-Agent".to_string(), upstream_user_agent())],
+            headers: vec![
+                (
+                    HARNESS_HEADER.to_string(),
+                    harness_header_value(DeclaredHarness::KCodex).to_string(),
+                ),
+                ("User-Agent".to_string(), upstream_user_agent()),
+            ],
         },
         model: model.to_string(),
         catalog: cached_model_ids(),

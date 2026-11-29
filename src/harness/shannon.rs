@@ -34,6 +34,7 @@ use super::harness::{
     model_id_is_safe, refresh_session, report_cloud_session_invalid, report_not_signed_in,
     verify_cloud_session,
 };
+use super::launch_retry::retry_busy;
 
 /// The Shannon release this launcher was written and checked against. Both the
 /// installed command and the `npx` fallback have to be exactly this.
@@ -389,24 +390,6 @@ pub fn parse_version(output: &str) -> Option<String> {
         .find(|line| !line.is_empty())
         .and_then(|line| line.split_whitespace().last())
         .map(str::to_string)
-}
-
-/// Tries `start` again while the program is reported busy: a script that was
-/// written a moment ago can still be open for writing in a process forked in
-/// between, and the kernel refuses to run it until that process execs.
-fn retry_busy<T>(mut start: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
-    let mut attempts = 0;
-    loop {
-        match start() {
-            Err(error)
-                if error.kind() == std::io::ErrorKind::ExecutableFileBusy && attempts < 40 =>
-            {
-                attempts += 1;
-                std::thread::sleep(Duration::from_millis(25));
-            }
-            other => return other,
-        }
-    }
 }
 
 /// Runs `<shannon> version`, giving it a bounded time, and returns the version

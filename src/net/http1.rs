@@ -114,6 +114,52 @@ impl<R: Read> Read for Prefixed<'_, R> {
 
 const MAX_HEAD_BYTES: usize = 1 << 20;
 
+/// A `Read` that fronts the socket with its own buffer.
+///
+/// `read_line` asks for one byte at a time, which against a bare socket is one
+/// read syscall per byte. Only the chunked framing goes through one of these:
+/// body bytes are still read in bulk by `read_chunked` and never copied twice.
+struct Buffered<'a, R: Read> {
+    inner: &'a mut R,
+    buf: Box<[u8; 8192]>,
+    pos: usize,
+    len: usize,
+}
+
+impl<'a, R: Read> Buffered<'a, R> {
+    fn new(inner: &'a mut R) -> Self {
+        Self {
+            inner,
+            buf: Box::new([0u8; 8192]),
+            pos: 0,
+            len: 0,
+        }
+    }
+}
+
+impl<R: Read> Read for Buffered<'_, R> {
+    fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
+        if self.pos == self.len {
+            // A small request is satisfied from the socket directly so a
+            // one-byte read does not pull 8 KiB into the buffer first.
+            if out.len() >= self.buf.len() {
+                return self.inner.read(out);
+            }
+            let n = self.inner.read(&mut self.buf[..])?;
+            if n == 0 {
+                return Ok(0);
+            }
+            self.pos = 0;
+            self.len = n;
+        }
+        let avail = self.len - self.pos;
+        let n = avail.min(out.len());
+        out[..n].copy_from_slice(&self.buf[self.pos..self.pos + n]);
+        self.pos += n;
+        Ok(n)
+    }
+}
+
 /// Reads bytes until `\r\n\r\n`, returning the header block and any bytes read
 /// past it (the start of the body, or -- for a client skipping a 1xx
 /// response -- the start of the next head). `seed` is already-read bytes to
@@ -196,13 +242,21 @@ fn read_exact_len<R: Read>(
 
 /// Reads `Transfer-Encoding: chunked` framing until the terminating 0-length
 /// chunk and any trailer headers.
+///
+/// Framing is read through a `Buffered`, because `read_line` asks for one byte
+/// at a time and the reader here is the bare socket: without the buffer every
+/// byte of a chunk-size line, a trailer line and a chunk CRLF was its own read
+/// syscall. A streamed reply emits framing twice per event, so on a long answer
+/// the framing cost more syscalls than the body. Body bytes still go straight
+/// to `sink` from an 8 KiB stack buffer and are not copied through the reader.
 fn read_chunked<R: Read>(
     reader: &mut R,
     sink: &mut dyn FnMut(&[u8]) -> bool,
 ) -> Result<bool, Error> {
+    let mut reader = Buffered::new(reader);
     let mut chunk = [0u8; 8192];
     loop {
-        let size_line = read_line(reader)?;
+        let size_line = read_line(&mut reader)?;
         let size_text = size_line.split(|&b| b == b';').next().unwrap_or(&size_line);
         let size_text = std::str::from_utf8(size_text)
             .map_err(|_| Error::InvalidResponse)?
@@ -210,7 +264,7 @@ fn read_chunked<R: Read>(
         let size = usize::from_str_radix(size_text, 16).map_err(|_| Error::InvalidResponse)?;
         if size == 0 {
             loop {
-                let trailer = read_line(reader)?;
+                let trailer = read_line(&mut reader)?;
                 if trailer.is_empty() {
                     break;
                 }
@@ -229,7 +283,7 @@ fn read_chunked<R: Read>(
             }
             remaining -= n;
         }
-        let crlf = read_line(reader)?;
+        let crlf = read_line(&mut reader)?;
         if !crlf.is_empty() {
             return Err(Error::InvalidResponse);
         }
@@ -1675,6 +1729,68 @@ fn handle_connection(
 
 #[cfg(test)]
 mod tests {
+
+    /// Chunked framing must not cost a read syscall per framing byte.
+    ///
+    /// `read_line` was handed the raw stream, so every byte of every chunk-size
+    /// line, trailer line and chunk CRLF was its own `read` call. A streamed
+    /// reply sends two framing lines per SSE event, so a long answer spent
+    /// syscalls on framing instead of on tokens.
+    #[test]
+    fn chunked_framing_reads_more_than_one_byte_at_a_time() {
+        use std::io::Read;
+
+        /// A reader that records the length of every buffer it is handed a
+        /// full read for, so one-byte reads are visible as counts, not vibes.
+        struct CountingReader<'a> {
+            data: &'a [u8],
+            pos: usize,
+            reads: usize,
+        }
+        impl Read for CountingReader<'_> {
+            fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+                self.reads += 1;
+                let remaining = &self.data[self.pos..];
+                let n = remaining.len().min(buf.len());
+                buf[..n].copy_from_slice(&remaining[..n]);
+                self.pos += n;
+                Ok(n)
+            }
+        }
+
+        // 200 chunks of "hi": each is "2\r\nhi\r\n", so 800 framing bytes and
+        // 200 read_line calls at one byte each, plus body reads.
+        let mut wire = Vec::new();
+        for _ in 0..200 {
+            wire.extend_from_slice(b"2\r\nhi\r\n");
+        }
+        wire.extend_from_slice(b"0\r\n\r\n");
+
+        let mut reader = CountingReader {
+            data: &wire,
+            pos: 0,
+            reads: 0,
+        };
+        let mut body = Vec::new();
+        let mut sink = |bytes: &[u8]| {
+            body.extend_from_slice(bytes);
+            true
+        };
+        super::read_chunked(&mut reader, &mut sink).expect("chunked body reads");
+
+        assert_eq!(body.len(), 400, "every chunk's payload is delivered");
+        // Framing is 800 bytes. One byte per read would be 400 reads just for
+        // the size lines and CRLFs (the 200 bodies cost their own reads), so
+        // anything near four figures means the per-byte path is back.
+        assert!(
+            reader.reads < 1200,
+            "chunked framing took {} reads for {} body bytes; framing must not \
+             cost a read per byte",
+            reader.reads,
+            body.len()
+        );
+    }
+
     use super::*;
     use std::sync::atomic::AtomicUsize;
     use std::time::Duration;

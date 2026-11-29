@@ -7,7 +7,7 @@
 //! WinHTTP used), env proxies with loopback bypass. Tests inject a `Transport`.
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use super::console_contract as contract;
@@ -413,6 +413,13 @@ pub struct ConsoleClient {
 const CONNECT_TIMEOUT_MS: i32 = 10_000;
 const TOTAL_TIMEOUT_MS: i32 = 30_000;
 const MAX_RESPONSE_BYTES: u64 = 1024 * 1024;
+
+// How long an idle console connection stays pooled. ureq's default is 15s,
+// which a person waits out while approving a sign-in in the browser and while
+// reading a usage listing, so each poll or page after a pause would otherwise
+// pay a fresh handshake. The pool still bounds itself (10 idle connections,
+// 3 per host) and the key includes the proxy, so this only lengthens reuse.
+const IDLE_TIMEOUT: Duration = Duration::from_secs(120);
 
 // Proxy discovery (WPAD/PAC auto-detection on Windows, see
 // windows_autodetected_system_proxy) runs before a request's own timeout
@@ -887,9 +894,61 @@ fn map_transport_error(error: ureq::Error) -> String {
     }
 }
 
+/// The proxy's own key for equality: two requests that resolve to the same
+/// proxy can share an agent, and two that do not cannot.
+fn proxy_cache_key(proxy: &Option<ureq::Proxy>) -> String {
+    match proxy {
+        None => "direct".to_string(),
+        Some(proxy) => format!("{proxy:?}"),
+    }
+}
+
+/// One agent per (proxy, connect timeout, total timeout).
+///
+/// Cloning a ureq Agent shares its connection pool, which is what makes this
+/// reuse real. The entry is created on first use for that key and then lives
+/// for the process, because an agent holding a pooled connection cannot be
+/// dropped while a request may still borrow it.
+fn console_agent(proxy: Option<ureq::Proxy>, connect_ms: i32, total_ms: i32) -> ureq::Agent {
+    static AGENTS: Mutex<Option<BTreeMap<String, ureq::Agent>>> = Mutex::new(None);
+    let key = format!(
+        "{}|{}|{}",
+        proxy_cache_key(&proxy),
+        connect_ms.max(0),
+        total_ms.max(0)
+    );
+    let mut agents = AGENTS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let agents = agents.get_or_insert_with(BTreeMap::new);
+    if let Some(agent) = agents.get(&key) {
+        return agent.clone();
+    }
+    let config = ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .max_redirects(0)
+        .tls_config(console_tls_config())
+        .proxy(proxy)
+        .user_agent("wally-cloud-auth/1")
+        .max_idle_age(IDLE_TIMEOUT)
+        .timeout_connect(Some(Duration::from_millis(connect_ms.max(0) as u64)))
+        .timeout_global(Some(Duration::from_millis(total_ms.max(0) as u64)))
+        .build();
+    let agent = ureq::Agent::new_with_config(config);
+    agents.insert(key, agent.clone());
+    agent
+}
+
 /// The real network transport: ureq with native-tls (the OS trust store, as
 /// curl and WinHTTP used), env proxies with a loopback bypass, redirects never
 /// followed, TLS verification on (the connector's default).
+///
+/// One agent is kept per proxy and per timeout pair, so consecutive requests to
+/// one console reuse a pooled connection instead of paying a TCP+TLS handshake
+/// each time; a key miss builds a new one. Requests differ only in their
+/// per-request budget (and, on Windows, the proxy discovered for the URL), so
+/// the pair is the whole key -- sharing across differing budgets would let one
+/// caller's shorter timeout shorten another's connection lifetime.
 fn real_transport(request: &HttpRequest) -> Result<HttpResponse, HttpFailure> {
     if !super::browser_url_is_safe(&request.url) {
         return Err("refusing an unsafe console request URL".to_string().into());
@@ -912,17 +971,6 @@ fn real_transport(request: &HttpRequest) -> Result<HttpResponse, HttpFailure> {
     let total = remaining_after_discovery_ms(total, discovery_start.elapsed());
     let connect = connect_timeout_ms(total);
 
-    let config = ureq::Agent::config_builder()
-        .http_status_as_error(false)
-        .max_redirects(0)
-        .tls_config(console_tls_config())
-        .proxy(proxy)
-        .user_agent("wally-cloud-auth/1")
-        .timeout_connect(Some(Duration::from_millis(connect.max(0) as u64)))
-        .timeout_global(Some(Duration::from_millis(total.max(0) as u64)))
-        .build();
-    let agent = ureq::Agent::new_with_config(config);
-
     let mut builder = ureq::http::Request::builder()
         .method(request.method.as_str())
         .uri(&request.url)
@@ -935,6 +983,7 @@ fn real_transport(request: &HttpRequest) -> Result<HttpResponse, HttpFailure> {
         .body(request.body.clone())
         .map_err(|error| format!("could not build the console request: {error}"))?;
 
+    let agent = console_agent(proxy, connect, total);
     let mut response = agent.run(http_request).map_err(map_transport_error)?;
 
     let status = response.status().as_u16() as i32;
