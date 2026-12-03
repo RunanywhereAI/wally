@@ -242,23 +242,49 @@ fn is_wally_flag(token: &str) -> bool {
         || token == "--help"
 }
 
+/// True when `token` is a root option that takes a following value, read from
+/// the already-built parser metadata (`--home`, not a second flag list). Inline
+/// `--name=value` forms carry their value on the same token and are not
+/// considered here.
+fn root_option_takes_value(app: &App, token: &str) -> bool {
+    app.get_option(token).is_some_and(|opt| !opt.is_flag)
+}
+
 /// Inserts a `--` ahead of the first token that belongs to the wrapped tool,
 /// so the parser stops reading the tool's own flags
 /// (`--dangerously-skip-permissions`, `-p`) as unknown wally options and
 /// rejecting the whole line. Left untouched when this is not a passthrough
 /// command, a `--` is already present, or nothing but wally flags follow.
-/// `argv` includes the program name at index 0.
-pub fn split_passthrough_argv(argv: &[String]) -> Vec<String> {
+/// `argv` includes the program name at index 0. `app` is the configured root
+/// command, whose option metadata says which root options take a value.
+pub fn split_passthrough_argv(argv: &[String], app: &App) -> Vec<String> {
     let mut out = argv.to_vec();
 
+    // Walk positionally: root options are not subcommands, and the value of a
+    // root option that takes one (`--home opencode`) is not either. The first
+    // non-option token is the subcommand candidate.
     let mut sub = 0usize;
-    for (i, token) in out.iter().enumerate().skip(1) {
-        if is_passthrough_command(token) {
-            sub = i;
-            break;
+    let mut i = 1usize;
+    while i < out.len() {
+        let token = out[i].as_str();
+        if token == "--" {
+            return out; // the reader separated it already
         }
+        if token.starts_with('-') {
+            i += if root_option_takes_value(app, token) {
+                2
+            } else {
+                1
+            };
+            continue;
+        }
+        sub = i;
+        break;
     }
     if sub == 0 {
+        return out;
+    }
+    if !is_passthrough_command(&out[sub]) {
         return out;
     }
 
@@ -418,7 +444,7 @@ pub fn run(args: &[String]) -> i32 {
         return 0;
     }
 
-    let forwarded = split_passthrough_argv(args);
+    let forwarded = split_passthrough_argv(args, &app);
     let outcome = app.parse(&forwarded[1..]);
 
     let exit_code = match outcome {
