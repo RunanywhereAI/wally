@@ -108,8 +108,11 @@ fn passthrough_argv_split() {
         },
     ];
 
+    let mut app = wally::cli::App::new("wally test app", "wally");
+    wally::app::configure_app(&mut app);
+
     for c in &cases {
-        let got = wally::app::split_passthrough_argv(&c.input);
+        let got = wally::app::split_passthrough_argv(&c.input, &app);
         assert_eq!(
             got,
             c.want,
