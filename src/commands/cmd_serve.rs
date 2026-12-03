@@ -553,13 +553,24 @@ fn run_serve_decisions(options: &GlobalOptions, reference: &str, host: &str, por
         error_line("could not set the listener non-blocking");
         return 1;
     }
+    // `--port 0` asks the OS for a free port, so the requested port is not the
+    // one to advertise. The listener knows the port it actually bound.
+    let bound_port = match listener.local_addr() {
+        Ok(address) => address.port(),
+        Err(error) => {
+            error_line(&format!("could not read the bound address: {error}"));
+            return 1;
+        }
+    };
 
     status_line(&format!(
         "serving {} (decision model, single model)",
         model.model_id
     ));
-    status_line(&format!("Decisions API: http://{host}:{port}/v1/decisions"));
-    status_line(&format!("health:        http://{host}:{port}/health"));
+    status_line(&format!(
+        "Decisions API: http://{host}:{bound_port}/v1/decisions"
+    ));
+    status_line(&format!("health:        http://{host}:{bound_port}/health"));
     status_line("Ctrl-C to stop");
 
     SERVE_STOP.store(false, Ordering::SeqCst);
