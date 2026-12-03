@@ -243,11 +243,15 @@ fn is_wally_flag(token: &str) -> bool {
 }
 
 /// True when `token` is a root option that takes a following value, read from
-/// the already-built parser metadata (`--home`, not a second flag list). Inline
-/// `--name=value` forms carry their value on the same token and are not
-/// considered here.
+/// the already-built parser metadata (`--home`, not a second flag list). A
+/// non-empty `--name=value` carries its value inline, but `--name=` consumes
+/// the next token, just like the parser's `consume_matched` implementation.
 fn root_option_takes_value(app: &App, token: &str) -> bool {
-    app.get_option(token).is_some_and(|opt| !opt.is_flag)
+    let (name, inline_value) = token
+        .split_once('=')
+        .filter(|_| token.starts_with("--"))
+        .unwrap_or((token, ""));
+    inline_value.is_empty() && app.get_option(name).is_some_and(|opt| !opt.is_flag)
 }
 
 /// Inserts a `--` ahead of the first token that belongs to the wrapped tool,
