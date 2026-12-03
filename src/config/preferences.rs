@@ -16,6 +16,7 @@ use serde_json::Value;
 use crate::io::output;
 
 const FILE_NAME: &str = "preferences.json";
+const LOCK_FILE_NAME: &str = "preferences.json.lock";
 const DEFAULT_MODEL_KEY: &str = "default_model";
 const DECISIONS_ROUTE_KEY: &str = "decisions_route";
 
@@ -96,6 +97,41 @@ fn write_temp_file(temp: &Path, body: &str) -> Result<(), String> {
         .map_err(|_| format!("failed writing {}", temp.display()))
 }
 
+/// Runs `update` (a whole read-modify-write of the preferences file) under an
+/// exclusive OS lock on the sibling `preferences.json.lock`, so concurrent
+/// writers cannot lose each other's keys or share the temp path. The lock file
+/// stays on disk; it carries no user data and deleting it could race a holder.
+fn with_write_lock<T>(update: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    let path = preferences_path();
+    if path.is_empty() {
+        return Err("cannot resolve a home directory for preferences".to_string());
+    }
+    let target = PathBuf::from(&path);
+    let parent = target
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("."));
+    std::fs::create_dir_all(&parent)
+        .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
+
+    let lock_path = parent.join(LOCK_FILE_NAME);
+    let lock = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&lock_path)
+        .map_err(|e| format!("cannot open {}: {e}", lock_path.display()))?;
+    lock.lock()
+        .map_err(|e| format!("cannot lock {}: {e}", lock_path.display()))?;
+
+    let result = update();
+    let unlocked = lock
+        .unlock()
+        .map_err(|e| format!("cannot unlock {}: {e}", lock_path.display()));
+    result.and_then(|value| unlocked.map(|()| value))
+}
+
 /// Writes `document` to the preferences file atomically: a sibling temp file
 /// then a rename, so a reader never sees a half-written file.
 fn write_file(document: &Value) -> Result<(), String> {
@@ -170,24 +206,28 @@ pub fn set_default_model(id: &str) -> Result<(), String> {
     if !crate::harness::model_id_is_safe(id) {
         return Err(format!("not a usable model id: {id}"));
     }
-    let mut document = read_file();
-    if let Value::Object(map) = &mut document {
-        map.insert(DEFAULT_MODEL_KEY.to_string(), Value::String(id.to_string()));
-    }
-    write_file(&document)
+    with_write_lock(|| {
+        let mut document = read_file();
+        if let Value::Object(map) = &mut document {
+            map.insert(DEFAULT_MODEL_KEY.to_string(), Value::String(id.to_string()));
+        }
+        write_file(&document)
+    })
 }
 
 /// Remove the default model from the file. Succeeds when none was set.
 pub fn clear_default_model() -> Result<(), String> {
-    let mut document = read_file();
-    let Value::Object(map) = &mut document else {
-        return Ok(());
-    };
-    if !map.contains_key(DEFAULT_MODEL_KEY) {
-        return Ok(());
-    }
-    map.remove(DEFAULT_MODEL_KEY);
-    write_file(&document)
+    with_write_lock(|| {
+        let mut document = read_file();
+        let Value::Object(map) = &mut document else {
+            return Ok(());
+        };
+        if !map.contains_key(DEFAULT_MODEL_KEY) {
+            return Ok(());
+        }
+        map.remove(DEFAULT_MODEL_KEY);
+        write_file(&document)
+    })
 }
 
 /// Where a bare `wally decisions` (no `--local`/`--cloud`, no `--model`)
@@ -230,14 +270,16 @@ pub fn saved_decisions_route() -> Option<DecisionsRoute> {
 pub fn set_decisions_route(route: &str) -> Result<DecisionsRoute, String> {
     let parsed = parse_decisions_route(Some(route))
         .ok_or_else(|| format!("decisions route must be 'local' or 'cloud', not '{route}'"))?;
-    let mut document = read_file();
-    if let Value::Object(map) = &mut document {
-        map.insert(
-            DECISIONS_ROUTE_KEY.to_string(),
-            Value::String(route.to_string()),
-        );
-    }
-    write_file(&document)?;
+    with_write_lock(|| {
+        let mut document = read_file();
+        if let Value::Object(map) = &mut document {
+            map.insert(
+                DECISIONS_ROUTE_KEY.to_string(),
+                Value::String(route.to_string()),
+            );
+        }
+        write_file(&document)
+    })?;
     Ok(parsed)
 }
 
