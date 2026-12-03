@@ -358,13 +358,20 @@ impl TemporaryConfig {
                     ))
                 }
             };
-            // C++'s Windows branch (`file << contents; file.close();`) never
-            // checks the write's result, so a mid-write I/O failure (disk
-            // full, ...) is silently reported as success there. Match that
-            // instead of surfacing an error C++ never would; `self.path` is
-            // still set below regardless, so the partial file is tracked
-            // and removed by Drop like any other run.
-            let _ = file.write_all(contents.as_bytes());
+            // A short write or an I/O error (disk full, ...) leaves a
+            // truncated config behind. Drop the handle, remove the partial
+            // file, and fail the launch rather than hand a child a config
+            // that is missing the provider entry -- the same handling the
+            // Unix branch above uses. `self.path` stays unset, so Drop has
+            // nothing left to remove.
+            if file.write_all(contents.as_bytes()).is_err() {
+                drop(file);
+                let _ = std::fs::remove_file(&candidate);
+                return Err(format!(
+                    "could not write the agent config to {}",
+                    candidate.display()
+                ));
+            }
         }
         self.path = Some(candidate);
         Ok(())
