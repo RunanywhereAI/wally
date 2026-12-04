@@ -343,9 +343,14 @@ fn write_response(
     } else {
         ""
     };
+    // RFC 9110 section 8.6 forbids Content-Length on 204, even when zero.
+    let content_length = if status == 204 {
+        String::new()
+    } else {
+        format!("Content-Length: {}\r\n", body.len())
+    };
     let head = format!(
-        "HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n{cors_headers}\r\n",
-        body.len()
+        "HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\n{content_length}Connection: close\r\n{cors_headers}\r\n"
     );
     let transfer =
         std::time::Duration::from_secs_f64(body.len() as f64 / SERVE_WRITE_BYTES_PER_SECOND as f64);
