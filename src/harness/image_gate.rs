@@ -79,6 +79,9 @@ fn forward(origin: &str, api_key: &str, request: &ServerRequest, writer: &mut Re
             || name.eq_ignore_ascii_case("content-length")
             || name.eq_ignore_ascii_case("transfer-encoding")
             || name.eq_ignore_ascii_case("connection")
+            // Bytes are relayed as they come, and a compressed stream reaches
+            // the tool in late lumps.
+            || name.eq_ignore_ascii_case("accept-encoding")
             || (!api_key.is_empty() && name.eq_ignore_ascii_case("authorization"))
         {
             continue;
@@ -110,13 +113,21 @@ fn forward(origin: &str, api_key: &str, request: &ServerRequest, writer: &mut Re
         .and_then(|value| value.to_str().ok())
         .unwrap_or("application/json")
         .to_string();
+    // Retry-After: a 429 or 503 says how long to wait, and the tool backs off
+    // by it. Content-Encoding: without it a compressed body is unreadable.
+    let relayed: Vec<(&str, String)> = ["Retry-After", "Content-Encoding"]
+        .into_iter()
+        .filter_map(|name| {
+            let value = response.headers().get(name)?.to_str().ok()?;
+            Some((name, value.to_string()))
+        })
+        .collect();
+    let mut headers = vec![("Content-Type", content_type.as_str())];
+    headers.extend(relayed.iter().map(|(name, value)| (*name, value.as_str())));
     let streaming = content_type.contains("text/event-stream");
     let mut reader = response.into_body().into_reader();
     if streaming {
-        if writer
-            .begin_chunked(status, &[("Content-Type", &content_type)])
-            .is_err()
-        {
+        if writer.begin_chunked(status, &headers).is_err() {
             return;
         }
         let mut buf = [0u8; 8192];
@@ -138,6 +149,89 @@ fn forward(origin: &str, api_key: &str, request: &ServerRequest, writer: &mut Re
             let _ = writer.send_full(502, &[("Content-Type", "text/plain")], b"bad gateway");
             return;
         }
-        let _ = writer.send_full(status, &[("Content-Type", &content_type)], &collected);
+        let _ = writer.send_full(status, &headers, &collected);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    use std::sync::{Arc, Mutex};
+
+    /// One request through the gate to a stand-in for the hosted API: the
+    /// headers that API saw, and the reply head the tool got.
+    fn through_gate(
+        status: i32,
+        reply: &'static [(&'static str, &'static str)],
+    ) -> (Vec<(String, String)>, String) {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let record = Arc::clone(&seen);
+        let mut hosted = Server::new();
+        hosted.not_found(move |request, writer| {
+            *record.lock().unwrap() = request.headers.clone();
+            let _ = writer.send_full(status, reply, b"{}");
+        });
+        let (_hosted, port) = hosted.bind_and_run("127.0.0.1").unwrap();
+        let gate = start(&format!("http://127.0.0.1:{port}"), "key").unwrap();
+        let address = gate
+            .trim_start_matches("http://")
+            .trim_end_matches("/v1")
+            .to_string();
+
+        let mut stream = std::net::TcpStream::connect(&address).unwrap();
+        write!(
+            stream,
+            "POST /v1/chat/completions HTTP/1.1\r\nHost: {address}\r\n\
+             Accept-Encoding: gzip, br\r\nX-Tool: kept\r\nContent-Length: 2\r\n\
+             Connection: close\r\n\r\n{{}}"
+        )
+        .unwrap();
+        let mut raw = String::new();
+        stream.read_to_string(&mut raw).unwrap();
+        let head = raw.split("\r\n\r\n").next().unwrap().to_string();
+        let sent = seen.lock().unwrap().clone();
+        (sent, head)
+    }
+
+    #[test]
+    fn a_refusal_keeps_its_retry_after() {
+        for status in [429, 503] {
+            let (_, head) = through_gate(
+                status,
+                &[("Content-Type", "application/json"), ("Retry-After", "7")],
+            );
+            assert!(head.starts_with(&format!("HTTP/1.1 {status} ")), "{head}");
+            assert!(head.contains("\r\nRetry-After: 7"), "{head}");
+        }
+    }
+
+    // `wally command-code` asked for brotli and got it unlabelled, which it
+    // reported as "Unable to connect to the API".
+    #[test]
+    fn compression_is_not_asked_for_and_never_unlabelled() {
+        let (sent, head) = through_gate(
+            200,
+            &[
+                ("Content-Type", "application/json"),
+                ("Content-Encoding", "br"),
+            ],
+        );
+        let asked = |name: &str| sent.iter().find(|(k, _)| k.eq_ignore_ascii_case(name));
+        assert!(asked("x-tool").is_some(), "{sent:?}");
+        assert!(
+            asked("accept-encoding").is_none_or(|(_, v)| v == "identity"),
+            "{sent:?}"
+        );
+        assert!(head.contains("\r\nContent-Encoding: br"), "{head}");
+    }
+
+    #[test]
+    fn an_ordinary_reply_gains_no_headers() {
+        let (_, head) = through_gate(200, &[("Content-Type", "application/json")]);
+        let head = head.to_ascii_lowercase();
+        assert!(head.starts_with("http/1.1 200 "), "{head}");
+        assert!(!head.contains("retry-after"), "{head}");
+        assert!(!head.contains("content-encoding"), "{head}");
     }
 }
