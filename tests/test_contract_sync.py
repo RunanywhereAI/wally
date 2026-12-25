@@ -258,6 +258,18 @@ class LegacyMergeTests(unittest.TestCase):
         self.assertIn("pub email: String,", binding)
         self.assertIn("pub const LEGACY_CONTRACT_SHA256", binding)
 
+    def test_an_unknown_plan_reads_as_beta_wherever_beta_sits_in_the_enum(self):
+        plans = _tiny_contract(CliPlan={"type": "string", "enum": ["newer", "beta"]})
+        result = self._render(plans, None)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("_ => Ok(CliPlan::KBeta)", result.stdout)
+        self.assertNotIn("unknown CliPlan", result.stdout)
+
+    def test_an_unknown_plan_needs_beta_in_the_contract(self):
+        result = self._render(_tiny_contract(CliPlan={"type": "string", "enum": ["newer"]}), None)
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("CliPlan", result.stderr)
+
     def test_no_legacy_contract_renders_the_pinned_contract_alone(self):
         current, _legacy = self._pair()
         result = self._render(current, None)

@@ -199,7 +199,14 @@ fn request_and_response_round_trip() {
     assert_eq!(poll_approved.access_token.as_deref(), Some("sk-x"));
     assert_eq!(poll_approved.plan, Some(contract::CliPlan::KBeta));
 
-    // An unknown enum value is a hard parse error, never a silent default.
+    // A plan this build has never heard of still signs the person in.
+    let mut newer_plan = approved.clone();
+    newer_plan["plan"] = serde_json::json!("a-plan-from-next-year");
+    let poll_newer = contract::PollResponse::from_json(&newer_plan).expect("unknown plan parses");
+    assert_eq!(poll_newer.plan, Some(contract::CliPlan::KBeta));
+    assert_eq!(poll_newer.access_token.as_deref(), Some("sk-x"));
+
+    // Any other unknown enum value is a hard parse error, never a silent default.
     let unknown = serde_json::json!({"status": "banana"});
     assert!(
         contract::PollResponse::from_json(&unknown).is_err(),

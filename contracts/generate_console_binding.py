@@ -294,9 +294,19 @@ def _from_value_expr(base: str, var: str, enums: set[str], objects: set[str]) ->
     raise SystemExit(f"unsupported rust type for from_value: {base}")
 
 
+# Response enums whose unknown values read as a known one instead of failing the
+# whole body. The plan arrives inside the sign-in grant and `/v1/me`: rejecting a
+# plan name newer than this build would lock every installed copy out the day the
+# server starts sending it.
+UNKNOWN_READS_AS = {"CliPlan": "beta"}
+
+
 def _emit_enum(name: str, schema: dict) -> str:
     values = schema["enum"]
     variants = [(v, _enum_variant(v)) for v in values]
+    fallback = UNKNOWN_READS_AS.get(name)
+    if fallback is not None and fallback not in values:
+        raise SystemExit(f"{name} no longer has the value {fallback!r} that unknown values read as")
 
     lines = ["#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]"]
     lines.append(f"pub enum {name} {{")
@@ -315,14 +325,17 @@ def _emit_enum(name: str, schema: dict) -> str:
     lines.append("    }")
     lines.append("")
     # Rejects an unknown value rather than silently defaulting -- the same
-    # posture as the from_json this replaces.
+    # posture as the from_json this replaces -- unless UNKNOWN_READS_AS names it.
     lines.append("    pub fn parse(raw: &str) -> Result<Self, String> {")
     lines.append("        match raw {")
     for v, variant in variants:
         lines.append(f'            "{v}" => Ok({name}::{variant}),')
-    lines.append(
-        f'            other => Err(format!("unknown {name}: {{other}}")),'
-    )
+    if fallback is not None:
+        lines.append(f"            _ => Ok({name}::{_enum_variant(fallback)}),")
+    else:
+        lines.append(
+            f'            other => Err(format!("unknown {name}: {{other}}")),'
+        )
     lines.append("        }")
     lines.append("    }")
     lines.append("}")

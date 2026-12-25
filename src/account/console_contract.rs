@@ -672,7 +672,7 @@ impl CliPlan {
     pub fn parse(raw: &str) -> Result<Self, String> {
         match raw {
             "beta" => Ok(CliPlan::KBeta),
-            other => Err(format!("unknown CliPlan: {other}")),
+            _ => Ok(CliPlan::KBeta),
         }
     }
 }
