@@ -79,8 +79,6 @@ fn forward(origin: &str, api_key: &str, request: &ServerRequest, writer: &mut Re
             || name.eq_ignore_ascii_case("content-length")
             || name.eq_ignore_ascii_case("transfer-encoding")
             || name.eq_ignore_ascii_case("connection")
-            // Bytes are relayed as they come, and a compressed stream reaches
-            // the tool in late lumps.
             || name.eq_ignore_ascii_case("accept-encoding")
             || (!api_key.is_empty() && name.eq_ignore_ascii_case("authorization"))
         {
@@ -88,6 +86,9 @@ fn forward(origin: &str, api_key: &str, request: &ServerRequest, writer: &mut Re
         }
         builder = builder.header(name, value);
     }
+    // Bytes are relayed as they come, and a compressed stream reaches the tool
+    // in late lumps. Leaving the header out would let the server pick one.
+    builder = builder.header("Accept-Encoding", "identity");
     if !api_key.is_empty() {
         builder = builder.header("Authorization", format!("Bearer {api_key}"));
     }
@@ -217,12 +218,14 @@ mod tests {
                 ("Content-Encoding", "br"),
             ],
         );
-        let asked = |name: &str| sent.iter().find(|(k, _)| k.eq_ignore_ascii_case(name));
-        assert!(asked("x-tool").is_some(), "{sent:?}");
-        assert!(
-            asked("accept-encoding").is_none_or(|(_, v)| v == "identity"),
-            "{sent:?}"
-        );
+        let asked = |name: &str| -> Vec<&str> {
+            sent.iter()
+                .filter(|(k, _)| k.eq_ignore_ascii_case(name))
+                .map(|(_, v)| v.as_str())
+                .collect()
+        };
+        assert_eq!(asked("x-tool"), ["kept"]);
+        assert_eq!(asked("accept-encoding"), ["identity"]);
         assert!(head.contains("\r\nContent-Encoding: br"), "{head}");
     }
 
