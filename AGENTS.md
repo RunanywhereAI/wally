@@ -149,7 +149,9 @@ omits it rather than end the export early. The decisions error's `code` and
 before parsing, so the refusal's message still reaches the person. The
 console's `ApiError.code` is exempt the same way (`console_api_error` in
 `console.rs`): an unknown code reads as no code, never as `card_required`, and
-the server's message is still shown.
+the server's message is still shown. `CliPlan` is the one enum the generator
+itself makes tolerant (`UNKNOWN_READS_AS`): a plan this build does not know reads
+as `beta`, so a new plan name never blocks sign-in on an installed copy.
 
 Until inference.runanywhere.ai moves to the new infrastructure, a released CLI
 talks to legacy production (InferenceInfra `main`, GCP), and after it to new

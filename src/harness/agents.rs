@@ -1937,6 +1937,8 @@ mod tests {
     #[test]
     fn unwritable_models_json_is_left_alone() {
         use std::os::unix::fs::PermissionsExt;
+        // tempdir() reads TMPDIR, which other tests change under this lock.
+        let _lock = env_lock();
         let state = tempfile::tempdir().unwrap();
         let agent = state.path().join("agents").join("main").join("agent");
         std::fs::create_dir_all(&agent).unwrap();

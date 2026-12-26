@@ -11,7 +11,7 @@ use serde_json::Value;
 
 /// SHA-256 of contracts/wally-cli-v1.openapi.json this file was built from.
 pub const CONTRACT_SHA256: &str =
-    "a5aa18c7313cb026884da5b55ee967fbd1eabdfe77f0e441d73c24a82d5c9a07";
+    "61bec6a77db0c13dc3d9a0198ba681fff9870367ac14048789963640c88131ce";
 
 /// SHA-256 of contracts/wally-cli-v1.legacy.openapi.json, the legacy slice merged in.
 pub const LEGACY_CONTRACT_SHA256: &str =
@@ -119,6 +119,97 @@ pub enum ApiErrorCode {
     KPartnerHasOwnBook,
     KUnknownPriceBook,
     KOperationNotRetryable,
+    KFloorNotBacked,
+    KLimitsBelowFloor,
+    KExclusivePoolNotOwned,
+    KEffectiveFromBeforeGuarantee,
+    KSlaAlreadyAccepted,
+    KSlaFreezeUnreadable,
+    KSlaFreezeMismatch,
+    KSlaReportIncomplete,
+    KSlaCreditSecondPerson,
+    KSlaCreditNotIssuable,
+    KBoxNotFound,
+    KPoolNotFound,
+    KChangeSetNotFound,
+    KImmutableField,
+    KInvalidCapacityValue,
+    KNameTaken,
+    KAddressTaken,
+    KBoxRetired,
+    KPoolRetired,
+    KBoxInUse,
+    KPoolHasBoxes,
+    KBoxAlreadyInPool,
+    KBoxInAnotherPool,
+    KBoxNotInPool,
+    KBoxOwnerMismatch,
+    KLastServingBox,
+    KNotDrained,
+    KRevisionConflict,
+    KExclusiveSlotInvalid,
+    KChangeSetStaging,
+    KChangeSetNotOpen,
+    KNothingToPropose,
+    KChangeSetNotProposed,
+    KChangeSetNotApproved,
+    KChangeSetNotStaged,
+    KDigestMismatch,
+    KEditedSinceProposal,
+    KStaleGeneration,
+    KMigrationEnded,
+    KPoolNotBuildable,
+    KBoxNotVerified,
+    KProbeMismatch,
+    KEnrollmentTokenRefused,
+    KDeployFenceHeld,
+    KDeployFenceNotHeld,
+    KSelfApproval,
+    KNotAnApprover,
+    KBreakGlassNotOwner,
+    KCommercialTermsPriceMissing,
+    KCommercialTermsPriceZero,
+    KCommercialTermsUnitMismatch,
+    KCommercialTermsKindNotForTenancy,
+    KCommercialTermsBoxesRequired,
+    KCommercialTermsTargetInvalid,
+    KCommercialTermsModelRequired,
+    KCommercialTermsPeriodInvalid,
+    KCommercialTermsSlaRequired,
+    KCommercialTermsSlaMismatch,
+    KCommercialTermsBelowFloor,
+    KCommercialTermsFloorExceptionUnused,
+    KCommercialTermsLendTermsMissing,
+    KCommercialTermsLendShareZeroUnexplained,
+    KCommercialTermsLendNotForTenancy,
+    KCommercialTermsLendShareNotSettled,
+    KCommercialTermsPoolTenancyMismatch,
+    KCommercialTermsPoolModelMismatch,
+    KCommercialTermsNeedSecondPerson,
+    KCommercialTermsTargetGone,
+    KIdempotencyKeyRequired,
+    KSlaRevisionNotFound,
+    KPriceBookNotFound,
+    KReservationNotFound,
+    KLendPolicyWindowTooShort,
+    KLendPolicyWindowsOverlap,
+    KLendPolicyRepeatedValue,
+    KLendPolicyValidityInvalid,
+    KLendPolicyBlackoutInvalid,
+    KLendPolicyTimeZoneUnknown,
+    KLendPolicyFractionTooLarge,
+    KLendPolicyLendPoolIsTheOwners,
+    KLendPolicyPoolCannotLend,
+    KLendPolicyOwnerNotHolder,
+    KLendPolicyBoxesTooMany,
+    KLendPolicyBreaksOwnerFloor,
+    KLendPolicyReleaseCannotLend,
+    KLendPolicyOwnerUnsaltedNotSingleAccount,
+    KLendPolicyGuestIsOwner,
+    KLendPolicyNeedsSecondPerson,
+    KLendPolicyNoLongerHolds,
+    KStandinMembersNotEnabled,
+    KPickerOverridesNotEnabled,
     KNotStaff,
     KCodingPlanClosed,
     KCodingPlanAlreadyApplied,
@@ -213,6 +304,113 @@ impl ApiErrorCode {
             ApiErrorCode::KPartnerHasOwnBook => "partner_has_own_book",
             ApiErrorCode::KUnknownPriceBook => "unknown_price_book",
             ApiErrorCode::KOperationNotRetryable => "operation_not_retryable",
+            ApiErrorCode::KFloorNotBacked => "floor_not_backed",
+            ApiErrorCode::KLimitsBelowFloor => "limits_below_floor",
+            ApiErrorCode::KExclusivePoolNotOwned => "exclusive_pool_not_owned",
+            ApiErrorCode::KEffectiveFromBeforeGuarantee => "effective_from_before_guarantee",
+            ApiErrorCode::KSlaAlreadyAccepted => "sla_already_accepted",
+            ApiErrorCode::KSlaFreezeUnreadable => "sla_freeze_unreadable",
+            ApiErrorCode::KSlaFreezeMismatch => "sla_freeze_mismatch",
+            ApiErrorCode::KSlaReportIncomplete => "sla_report_incomplete",
+            ApiErrorCode::KSlaCreditSecondPerson => "sla_credit_second_person",
+            ApiErrorCode::KSlaCreditNotIssuable => "sla_credit_not_issuable",
+            ApiErrorCode::KBoxNotFound => "box_not_found",
+            ApiErrorCode::KPoolNotFound => "pool_not_found",
+            ApiErrorCode::KChangeSetNotFound => "change_set_not_found",
+            ApiErrorCode::KImmutableField => "immutable_field",
+            ApiErrorCode::KInvalidCapacityValue => "invalid_capacity_value",
+            ApiErrorCode::KNameTaken => "name_taken",
+            ApiErrorCode::KAddressTaken => "address_taken",
+            ApiErrorCode::KBoxRetired => "box_retired",
+            ApiErrorCode::KPoolRetired => "pool_retired",
+            ApiErrorCode::KBoxInUse => "box_in_use",
+            ApiErrorCode::KPoolHasBoxes => "pool_has_boxes",
+            ApiErrorCode::KBoxAlreadyInPool => "box_already_in_pool",
+            ApiErrorCode::KBoxInAnotherPool => "box_in_another_pool",
+            ApiErrorCode::KBoxNotInPool => "box_not_in_pool",
+            ApiErrorCode::KBoxOwnerMismatch => "box_owner_mismatch",
+            ApiErrorCode::KLastServingBox => "last_serving_box",
+            ApiErrorCode::KNotDrained => "not_drained",
+            ApiErrorCode::KRevisionConflict => "revision_conflict",
+            ApiErrorCode::KExclusiveSlotInvalid => "exclusive_slot_invalid",
+            ApiErrorCode::KChangeSetStaging => "change_set_staging",
+            ApiErrorCode::KChangeSetNotOpen => "change_set_not_open",
+            ApiErrorCode::KNothingToPropose => "nothing_to_propose",
+            ApiErrorCode::KChangeSetNotProposed => "change_set_not_proposed",
+            ApiErrorCode::KChangeSetNotApproved => "change_set_not_approved",
+            ApiErrorCode::KChangeSetNotStaged => "change_set_not_staged",
+            ApiErrorCode::KDigestMismatch => "digest_mismatch",
+            ApiErrorCode::KEditedSinceProposal => "edited_since_proposal",
+            ApiErrorCode::KStaleGeneration => "stale_generation",
+            ApiErrorCode::KMigrationEnded => "migration_ended",
+            ApiErrorCode::KPoolNotBuildable => "pool_not_buildable",
+            ApiErrorCode::KBoxNotVerified => "box_not_verified",
+            ApiErrorCode::KProbeMismatch => "probe_mismatch",
+            ApiErrorCode::KEnrollmentTokenRefused => "enrollment_token_refused",
+            ApiErrorCode::KDeployFenceHeld => "deploy_fence_held",
+            ApiErrorCode::KDeployFenceNotHeld => "deploy_fence_not_held",
+            ApiErrorCode::KSelfApproval => "self_approval",
+            ApiErrorCode::KNotAnApprover => "not_an_approver",
+            ApiErrorCode::KBreakGlassNotOwner => "break_glass_not_owner",
+            ApiErrorCode::KCommercialTermsPriceMissing => "commercial_terms_price_missing",
+            ApiErrorCode::KCommercialTermsPriceZero => "commercial_terms_price_zero",
+            ApiErrorCode::KCommercialTermsUnitMismatch => "commercial_terms_unit_mismatch",
+            ApiErrorCode::KCommercialTermsKindNotForTenancy => {
+                "commercial_terms_kind_not_for_tenancy"
+            }
+            ApiErrorCode::KCommercialTermsBoxesRequired => "commercial_terms_boxes_required",
+            ApiErrorCode::KCommercialTermsTargetInvalid => "commercial_terms_target_invalid",
+            ApiErrorCode::KCommercialTermsModelRequired => "commercial_terms_model_required",
+            ApiErrorCode::KCommercialTermsPeriodInvalid => "commercial_terms_period_invalid",
+            ApiErrorCode::KCommercialTermsSlaRequired => "commercial_terms_sla_required",
+            ApiErrorCode::KCommercialTermsSlaMismatch => "commercial_terms_sla_mismatch",
+            ApiErrorCode::KCommercialTermsBelowFloor => "commercial_terms_below_floor",
+            ApiErrorCode::KCommercialTermsFloorExceptionUnused => {
+                "commercial_terms_floor_exception_unused"
+            }
+            ApiErrorCode::KCommercialTermsLendTermsMissing => "commercial_terms_lend_terms_missing",
+            ApiErrorCode::KCommercialTermsLendShareZeroUnexplained => {
+                "commercial_terms_lend_share_zero_unexplained"
+            }
+            ApiErrorCode::KCommercialTermsLendNotForTenancy => {
+                "commercial_terms_lend_not_for_tenancy"
+            }
+            ApiErrorCode::KCommercialTermsLendShareNotSettled => {
+                "commercial_terms_lend_share_not_settled"
+            }
+            ApiErrorCode::KCommercialTermsPoolTenancyMismatch => {
+                "commercial_terms_pool_tenancy_mismatch"
+            }
+            ApiErrorCode::KCommercialTermsPoolModelMismatch => {
+                "commercial_terms_pool_model_mismatch"
+            }
+            ApiErrorCode::KCommercialTermsNeedSecondPerson => "commercial_terms_need_second_person",
+            ApiErrorCode::KCommercialTermsTargetGone => "commercial_terms_target_gone",
+            ApiErrorCode::KIdempotencyKeyRequired => "idempotency_key_required",
+            ApiErrorCode::KSlaRevisionNotFound => "sla_revision_not_found",
+            ApiErrorCode::KPriceBookNotFound => "price_book_not_found",
+            ApiErrorCode::KReservationNotFound => "reservation_not_found",
+            ApiErrorCode::KLendPolicyWindowTooShort => "lend_policy_window_too_short",
+            ApiErrorCode::KLendPolicyWindowsOverlap => "lend_policy_windows_overlap",
+            ApiErrorCode::KLendPolicyRepeatedValue => "lend_policy_repeated_value",
+            ApiErrorCode::KLendPolicyValidityInvalid => "lend_policy_validity_invalid",
+            ApiErrorCode::KLendPolicyBlackoutInvalid => "lend_policy_blackout_invalid",
+            ApiErrorCode::KLendPolicyTimeZoneUnknown => "lend_policy_time_zone_unknown",
+            ApiErrorCode::KLendPolicyFractionTooLarge => "lend_policy_fraction_too_large",
+            ApiErrorCode::KLendPolicyLendPoolIsTheOwners => "lend_policy_lend_pool_is_the_owners",
+            ApiErrorCode::KLendPolicyPoolCannotLend => "lend_policy_pool_cannot_lend",
+            ApiErrorCode::KLendPolicyOwnerNotHolder => "lend_policy_owner_not_holder",
+            ApiErrorCode::KLendPolicyBoxesTooMany => "lend_policy_boxes_too_many",
+            ApiErrorCode::KLendPolicyBreaksOwnerFloor => "lend_policy_breaks_owner_floor",
+            ApiErrorCode::KLendPolicyReleaseCannotLend => "lend_policy_release_cannot_lend",
+            ApiErrorCode::KLendPolicyOwnerUnsaltedNotSingleAccount => {
+                "lend_policy_owner_unsalted_not_single_account"
+            }
+            ApiErrorCode::KLendPolicyGuestIsOwner => "lend_policy_guest_is_owner",
+            ApiErrorCode::KLendPolicyNeedsSecondPerson => "lend_policy_needs_second_person",
+            ApiErrorCode::KLendPolicyNoLongerHolds => "lend_policy_no_longer_holds",
+            ApiErrorCode::KStandinMembersNotEnabled => "standin_members_not_enabled",
+            ApiErrorCode::KPickerOverridesNotEnabled => "picker_overrides_not_enabled",
             ApiErrorCode::KNotStaff => "not_staff",
             ApiErrorCode::KCodingPlanClosed => "coding_plan_closed",
             ApiErrorCode::KCodingPlanAlreadyApplied => "coding_plan_already_applied",
@@ -307,6 +505,119 @@ impl ApiErrorCode {
             "partner_has_own_book" => Ok(ApiErrorCode::KPartnerHasOwnBook),
             "unknown_price_book" => Ok(ApiErrorCode::KUnknownPriceBook),
             "operation_not_retryable" => Ok(ApiErrorCode::KOperationNotRetryable),
+            "floor_not_backed" => Ok(ApiErrorCode::KFloorNotBacked),
+            "limits_below_floor" => Ok(ApiErrorCode::KLimitsBelowFloor),
+            "exclusive_pool_not_owned" => Ok(ApiErrorCode::KExclusivePoolNotOwned),
+            "effective_from_before_guarantee" => Ok(ApiErrorCode::KEffectiveFromBeforeGuarantee),
+            "sla_already_accepted" => Ok(ApiErrorCode::KSlaAlreadyAccepted),
+            "sla_freeze_unreadable" => Ok(ApiErrorCode::KSlaFreezeUnreadable),
+            "sla_freeze_mismatch" => Ok(ApiErrorCode::KSlaFreezeMismatch),
+            "sla_report_incomplete" => Ok(ApiErrorCode::KSlaReportIncomplete),
+            "sla_credit_second_person" => Ok(ApiErrorCode::KSlaCreditSecondPerson),
+            "sla_credit_not_issuable" => Ok(ApiErrorCode::KSlaCreditNotIssuable),
+            "box_not_found" => Ok(ApiErrorCode::KBoxNotFound),
+            "pool_not_found" => Ok(ApiErrorCode::KPoolNotFound),
+            "change_set_not_found" => Ok(ApiErrorCode::KChangeSetNotFound),
+            "immutable_field" => Ok(ApiErrorCode::KImmutableField),
+            "invalid_capacity_value" => Ok(ApiErrorCode::KInvalidCapacityValue),
+            "name_taken" => Ok(ApiErrorCode::KNameTaken),
+            "address_taken" => Ok(ApiErrorCode::KAddressTaken),
+            "box_retired" => Ok(ApiErrorCode::KBoxRetired),
+            "pool_retired" => Ok(ApiErrorCode::KPoolRetired),
+            "box_in_use" => Ok(ApiErrorCode::KBoxInUse),
+            "pool_has_boxes" => Ok(ApiErrorCode::KPoolHasBoxes),
+            "box_already_in_pool" => Ok(ApiErrorCode::KBoxAlreadyInPool),
+            "box_in_another_pool" => Ok(ApiErrorCode::KBoxInAnotherPool),
+            "box_not_in_pool" => Ok(ApiErrorCode::KBoxNotInPool),
+            "box_owner_mismatch" => Ok(ApiErrorCode::KBoxOwnerMismatch),
+            "last_serving_box" => Ok(ApiErrorCode::KLastServingBox),
+            "not_drained" => Ok(ApiErrorCode::KNotDrained),
+            "revision_conflict" => Ok(ApiErrorCode::KRevisionConflict),
+            "exclusive_slot_invalid" => Ok(ApiErrorCode::KExclusiveSlotInvalid),
+            "change_set_staging" => Ok(ApiErrorCode::KChangeSetStaging),
+            "change_set_not_open" => Ok(ApiErrorCode::KChangeSetNotOpen),
+            "nothing_to_propose" => Ok(ApiErrorCode::KNothingToPropose),
+            "change_set_not_proposed" => Ok(ApiErrorCode::KChangeSetNotProposed),
+            "change_set_not_approved" => Ok(ApiErrorCode::KChangeSetNotApproved),
+            "change_set_not_staged" => Ok(ApiErrorCode::KChangeSetNotStaged),
+            "digest_mismatch" => Ok(ApiErrorCode::KDigestMismatch),
+            "edited_since_proposal" => Ok(ApiErrorCode::KEditedSinceProposal),
+            "stale_generation" => Ok(ApiErrorCode::KStaleGeneration),
+            "migration_ended" => Ok(ApiErrorCode::KMigrationEnded),
+            "pool_not_buildable" => Ok(ApiErrorCode::KPoolNotBuildable),
+            "box_not_verified" => Ok(ApiErrorCode::KBoxNotVerified),
+            "probe_mismatch" => Ok(ApiErrorCode::KProbeMismatch),
+            "enrollment_token_refused" => Ok(ApiErrorCode::KEnrollmentTokenRefused),
+            "deploy_fence_held" => Ok(ApiErrorCode::KDeployFenceHeld),
+            "deploy_fence_not_held" => Ok(ApiErrorCode::KDeployFenceNotHeld),
+            "self_approval" => Ok(ApiErrorCode::KSelfApproval),
+            "not_an_approver" => Ok(ApiErrorCode::KNotAnApprover),
+            "break_glass_not_owner" => Ok(ApiErrorCode::KBreakGlassNotOwner),
+            "commercial_terms_price_missing" => Ok(ApiErrorCode::KCommercialTermsPriceMissing),
+            "commercial_terms_price_zero" => Ok(ApiErrorCode::KCommercialTermsPriceZero),
+            "commercial_terms_unit_mismatch" => Ok(ApiErrorCode::KCommercialTermsUnitMismatch),
+            "commercial_terms_kind_not_for_tenancy" => {
+                Ok(ApiErrorCode::KCommercialTermsKindNotForTenancy)
+            }
+            "commercial_terms_boxes_required" => Ok(ApiErrorCode::KCommercialTermsBoxesRequired),
+            "commercial_terms_target_invalid" => Ok(ApiErrorCode::KCommercialTermsTargetInvalid),
+            "commercial_terms_model_required" => Ok(ApiErrorCode::KCommercialTermsModelRequired),
+            "commercial_terms_period_invalid" => Ok(ApiErrorCode::KCommercialTermsPeriodInvalid),
+            "commercial_terms_sla_required" => Ok(ApiErrorCode::KCommercialTermsSlaRequired),
+            "commercial_terms_sla_mismatch" => Ok(ApiErrorCode::KCommercialTermsSlaMismatch),
+            "commercial_terms_below_floor" => Ok(ApiErrorCode::KCommercialTermsBelowFloor),
+            "commercial_terms_floor_exception_unused" => {
+                Ok(ApiErrorCode::KCommercialTermsFloorExceptionUnused)
+            }
+            "commercial_terms_lend_terms_missing" => {
+                Ok(ApiErrorCode::KCommercialTermsLendTermsMissing)
+            }
+            "commercial_terms_lend_share_zero_unexplained" => {
+                Ok(ApiErrorCode::KCommercialTermsLendShareZeroUnexplained)
+            }
+            "commercial_terms_lend_not_for_tenancy" => {
+                Ok(ApiErrorCode::KCommercialTermsLendNotForTenancy)
+            }
+            "commercial_terms_lend_share_not_settled" => {
+                Ok(ApiErrorCode::KCommercialTermsLendShareNotSettled)
+            }
+            "commercial_terms_pool_tenancy_mismatch" => {
+                Ok(ApiErrorCode::KCommercialTermsPoolTenancyMismatch)
+            }
+            "commercial_terms_pool_model_mismatch" => {
+                Ok(ApiErrorCode::KCommercialTermsPoolModelMismatch)
+            }
+            "commercial_terms_need_second_person" => {
+                Ok(ApiErrorCode::KCommercialTermsNeedSecondPerson)
+            }
+            "commercial_terms_target_gone" => Ok(ApiErrorCode::KCommercialTermsTargetGone),
+            "idempotency_key_required" => Ok(ApiErrorCode::KIdempotencyKeyRequired),
+            "sla_revision_not_found" => Ok(ApiErrorCode::KSlaRevisionNotFound),
+            "price_book_not_found" => Ok(ApiErrorCode::KPriceBookNotFound),
+            "reservation_not_found" => Ok(ApiErrorCode::KReservationNotFound),
+            "lend_policy_window_too_short" => Ok(ApiErrorCode::KLendPolicyWindowTooShort),
+            "lend_policy_windows_overlap" => Ok(ApiErrorCode::KLendPolicyWindowsOverlap),
+            "lend_policy_repeated_value" => Ok(ApiErrorCode::KLendPolicyRepeatedValue),
+            "lend_policy_validity_invalid" => Ok(ApiErrorCode::KLendPolicyValidityInvalid),
+            "lend_policy_blackout_invalid" => Ok(ApiErrorCode::KLendPolicyBlackoutInvalid),
+            "lend_policy_time_zone_unknown" => Ok(ApiErrorCode::KLendPolicyTimeZoneUnknown),
+            "lend_policy_fraction_too_large" => Ok(ApiErrorCode::KLendPolicyFractionTooLarge),
+            "lend_policy_lend_pool_is_the_owners" => {
+                Ok(ApiErrorCode::KLendPolicyLendPoolIsTheOwners)
+            }
+            "lend_policy_pool_cannot_lend" => Ok(ApiErrorCode::KLendPolicyPoolCannotLend),
+            "lend_policy_owner_not_holder" => Ok(ApiErrorCode::KLendPolicyOwnerNotHolder),
+            "lend_policy_boxes_too_many" => Ok(ApiErrorCode::KLendPolicyBoxesTooMany),
+            "lend_policy_breaks_owner_floor" => Ok(ApiErrorCode::KLendPolicyBreaksOwnerFloor),
+            "lend_policy_release_cannot_lend" => Ok(ApiErrorCode::KLendPolicyReleaseCannotLend),
+            "lend_policy_owner_unsalted_not_single_account" => {
+                Ok(ApiErrorCode::KLendPolicyOwnerUnsaltedNotSingleAccount)
+            }
+            "lend_policy_guest_is_owner" => Ok(ApiErrorCode::KLendPolicyGuestIsOwner),
+            "lend_policy_needs_second_person" => Ok(ApiErrorCode::KLendPolicyNeedsSecondPerson),
+            "lend_policy_no_longer_holds" => Ok(ApiErrorCode::KLendPolicyNoLongerHolds),
+            "standin_members_not_enabled" => Ok(ApiErrorCode::KStandinMembersNotEnabled),
+            "picker_overrides_not_enabled" => Ok(ApiErrorCode::KPickerOverridesNotEnabled),
             "not_staff" => Ok(ApiErrorCode::KNotStaff),
             "coding_plan_closed" => Ok(ApiErrorCode::KCodingPlanClosed),
             "coding_plan_already_applied" => Ok(ApiErrorCode::KCodingPlanAlreadyApplied),
@@ -361,7 +672,7 @@ impl CliPlan {
     pub fn parse(raw: &str) -> Result<Self, String> {
         match raw {
             "beta" => Ok(CliPlan::KBeta),
-            other => Err(format!("unknown CliPlan: {other}")),
+            _ => Ok(CliPlan::KBeta),
         }
     }
 }
@@ -418,6 +729,7 @@ pub enum ErrorCode {
     KUnattributedKey,
     KInternal,
     KBadGateway,
+    KUpstreamUnavailable,
     KDraining,
     KSpoolUnhealthy,
     KCold,
@@ -453,6 +765,7 @@ impl ErrorCode {
             ErrorCode::KUnattributedKey => "unattributed_key",
             ErrorCode::KInternal => "internal",
             ErrorCode::KBadGateway => "bad_gateway",
+            ErrorCode::KUpstreamUnavailable => "upstream_unavailable",
             ErrorCode::KDraining => "draining",
             ErrorCode::KSpoolUnhealthy => "spool_unhealthy",
             ErrorCode::KCold => "cold",
@@ -488,6 +801,7 @@ impl ErrorCode {
             "unattributed_key" => Ok(ErrorCode::KUnattributedKey),
             "internal" => Ok(ErrorCode::KInternal),
             "bad_gateway" => Ok(ErrorCode::KBadGateway),
+            "upstream_unavailable" => Ok(ErrorCode::KUpstreamUnavailable),
             "draining" => Ok(ErrorCode::KDraining),
             "spool_unhealthy" => Ok(ErrorCode::KSpoolUnhealthy),
             "cold" => Ok(ErrorCode::KCold),
