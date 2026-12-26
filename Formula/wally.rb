@@ -11,11 +11,9 @@ class Wally < Formula
   on_macos do
     on_arm do
       url "https://github.com/RunanywhereAI/wally/releases/download/v0.8.19/wally-0.8.19-macos-arm64.tar.gz"
-      # Placeholder -- the v0.8.19 release has not published a wally-named asset
-      # yet. scripts/release/update-tap.sh re-stamps this from the real release
-      # checksum; a stale value here fails brew install's own hash check
-      # rather than installing something unverified.
-      sha256 "0000000000000000000000000000000000000000000000000000000000000"
+      # Stamped from the published v0.8.19 archive by
+      # scripts/release/stamp-formula.py.
+      sha256 "436bda29e750f20b82e3d4b5f1ce47a4c5288e67fd14f213936208de478a2b1d"
     end
   end
 
