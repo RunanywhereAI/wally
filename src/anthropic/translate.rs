@@ -108,6 +108,10 @@ fn block_text(block: &Value) -> Option<String> {
             let source = block.get("source").unwrap_or(&Value::Null);
             let text = match field(source, "type").as_str() {
                 "text" => field(source, "data"),
+                "content" if has_image(&source["content"]) => format!(
+                    "{}\n[images in this document omitted]",
+                    flatten_content(&source["content"])
+                ),
                 "content" => flatten_content(&source["content"]),
                 _ => "[document omitted: this model does not take PDF input]".to_string(),
             };
@@ -1632,6 +1636,11 @@ mod tests {
         assert_eq!(
             estimate_request_tokens(&json!({"messages": [request["messages"][3]]})),
             estimate_tokens_from_chars(note.len())
+        );
+        let mixed = json!({"type": "document", "source": {"type": "content", "content": [{"type": "text", "text": "tax: 7"}, png_block()]}});
+        assert_eq!(
+            message_content(&json!([mixed])),
+            "\ntax: 7\n[images in this document omitted]\n"
         );
     }
 
