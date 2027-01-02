@@ -7,12 +7,12 @@
 
 [product]
 # wally's own release version; git tag is v<version> (auto-tag.yml reads it here).
-version = "0.8.19"
+version = "0.8.20"
 
 [contracts]
 # Vendored from InferenceInfra at this exact revision.
-decisions_source_commit = "85c44d915c02be41d401d862a0941298480e09b6"
-decisions_contract_sha256 = "d64858479015fc7ec022e93cccc8add93dafa998488fecd210bfbcf6f51b9693"
+decisions_source_commit = "d278525cdd50904309b53880b4048420a1e933f9"
+decisions_contract_sha256 = "de345786d57c15362e910340535bd4e58964bc0f0d8368bafcd856497b40dc4d"
 decisions_legacy_source_commit = "97f4799832d1931c6462aa0de6406735210e6053"
 decisions_legacy_contract_sha256 = "30362a607e5552e1815f4a4424d6d84bf9c783c67b31aa9d8b4463959411ff75"
 

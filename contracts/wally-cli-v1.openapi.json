@@ -1687,7 +1687,7 @@
         "type": "string"
       },
       "ServerTiming": {
-        "description": "W3C Server-Timing. As a HEADER it carries pre-stream phases only, for example the gateway's authorize call and the sidecar's ra-queue (time waiting for a seat) and ra-admit (the sidecar's own work before the request reached the model). Time to first token is never in the header, because it is not known when the headers are sent; on a streaming response it arrives as a Server-Timing TRAILER named ra-ttft, after the last SSE frame. Metric names are not a closed set: ignore a name you do not know, and treat the trailer as optional.",
+        "description": "W3C Server-Timing. As a HEADER it carries pre-stream phases only. Time to first token is never in the header, because it is not known when the headers are sent; on a streaming response it arrives as a Server-Timing TRAILER named ra-ttft, after the last SSE frame. Metric names are not a closed set: ignore a name you do not know, and treat the trailer as optional.",
         "maxLength": 1024,
         "minLength": 1,
         "type": "string"
@@ -2624,7 +2624,7 @@
   "x-runanywhere-source": {
     "artifact": "contracts/control-plane-v1.openapi.json",
     "branch": "prod",
-    "commit": "9831349855e6883fd1bea4bd23a1245f1a1f9e93",
+    "commit": "d278525cdd50904309b53880b4048420a1e933f9",
     "repository": "RunanywhereAI/InferenceInfra"
   }
 }

@@ -596,3 +596,284 @@ fn every_console_request_matches_the_pinned_contract() {
         }
     }
 }
+
+#[test]
+fn public_model_list_and_catalog_parse_new_models_with_updated_contract_fields() {
+    // Verbatim /v1/models rows from prod (catalogue generation 94, price version
+    // new-infra-2026-12-29.1) for the 6 new public models, exercising the
+    // updated contract fields: created, description, hugging_face_id,
+    // quantization, supported_features, supported_sampling_parameters,
+    // reasoning, datacenters, and pricing.input_cache_read.
+    let models_json = serde_json::json!({
+        "object": "list",
+        "data": [
+            {
+                "id": "deepseek-v4.1-flash-1214",
+                "object": "model",
+                "created": 1798502400,
+                "owned_by": "runanywhere",
+                "name": "DeepSeek V4.1 Flash 1214",
+                "description": "DeepSeek V4.1 Flash, the 2026-12-14 snapshot, with a 1,048,576-token context window. Thinks at high by default; reasoning_effort none turns thinking off.",
+                "hugging_face_id": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+                "quantization": "fp8",
+                "context_length": 1048576,
+                "max_input_tokens": 1048576,
+                "max_output_length": 65536,
+                "max_output_tokens": 65536,
+                "mode": "chat",
+                "input_modalities": ["text"],
+                "output_modalities": ["text"],
+                "supported_features": ["tools", "reasoning"],
+                "supported_sampling_parameters": ["temperature", "top_p", "max_tokens"],
+                "pricing": {
+                    "prompt": "0.000000375",
+                    "completion": "0.0000015",
+                    "input_cache_read": "0.000000008"
+                },
+                "reasoning": {
+                    "levels": ["minimal", "low", "medium", "high", "max"],
+                    "default_level": "high",
+                    "thinking_off": true,
+                    "budget_enforced": false,
+                    "thinking_ceiling_tokens": 65536
+                },
+                "datacenters": [{"country_code": "US"}]
+            },
+            {
+                "id": "deepseek-v4.1-flash-uncensored",
+                "object": "model",
+                "created": 1798502400,
+                "owned_by": "runanywhere",
+                "name": "DeepSeek V4.1 Flash Uncensored",
+                "description": "The dealignai uncensored fine-tune of DeepSeek V4.1 Flash 1017, with a 262,144-token context window. Thinks at high by default; reasoning_effort none turns thinking off.",
+                "hugging_face_id": "dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-FP8",
+                "quantization": "fp8",
+                "context_length": 262144,
+                "max_input_tokens": 262144,
+                "max_output_length": 131072,
+                "max_output_tokens": 131072,
+                "mode": "chat",
+                "input_modalities": ["text"],
+                "output_modalities": ["text"],
+                "supported_features": ["tools", "reasoning"],
+                "supported_sampling_parameters": ["temperature", "top_p", "max_tokens"],
+                "pricing": {
+                    "prompt": "0.00000023",
+                    "completion": "0.0000009",
+                    "input_cache_read": "0.0000000225"
+                },
+                "reasoning": {
+                    "levels": ["minimal", "low", "medium", "high", "max"],
+                    "default_level": "high",
+                    "thinking_off": true,
+                    "budget_enforced": false,
+                    "thinking_ceiling_tokens": 131072
+                },
+                "datacenters": [{"country_code": "US"}]
+            },
+            {
+                "id": "deepseek-v4.1-flash-1017-uncensored",
+                "object": "model",
+                "created": 1798502400,
+                "owned_by": "runanywhere",
+                "name": "DeepSeek V4.1 Flash 1017 Uncensored",
+                "description": "The dealignai uncensored fine-tune of DeepSeek V4.1 Flash 1017, with a 262,144-token context window. Thinks at high by default; reasoning_effort none turns thinking off.",
+                "hugging_face_id": "dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-FP8",
+                "quantization": "fp8",
+                "context_length": 262144,
+                "max_input_tokens": 262144,
+                "max_output_length": 131072,
+                "max_output_tokens": 131072,
+                "mode": "chat",
+                "input_modalities": ["text"],
+                "output_modalities": ["text"],
+                "supported_features": ["tools", "reasoning"],
+                "supported_sampling_parameters": ["temperature", "top_p", "max_tokens"],
+                "pricing": {
+                    "prompt": "0.00000023",
+                    "completion": "0.0000009",
+                    "input_cache_read": "0.0000000225"
+                },
+                "reasoning": {
+                    "levels": ["minimal", "low", "medium", "high", "max"],
+                    "default_level": "high",
+                    "thinking_off": true,
+                    "budget_enforced": false,
+                    "thinking_ceiling_tokens": 131072
+                },
+                "datacenters": [{"country_code": "US"}]
+            },
+            {
+                "id": "ergo-1.0",
+                "object": "model",
+                "created": 1798502400,
+                "owned_by": "runanywhere",
+                "name": "Ergo 1.0",
+                "description": "Ergo 1.0, an open-weight agentic model with a 1,000,000-token context window. It always reasons and does not show its reasoning.",
+                "hugging_face_id": "Amazon-FMR/Ergo",
+                "quantization": "mxfp4",
+                "context_length": 1000000,
+                "max_input_tokens": 1000000,
+                "max_output_length": 65536,
+                "max_output_tokens": 65536,
+                "mode": "chat",
+                "input_modalities": ["text"],
+                "output_modalities": ["text"],
+                "supported_features": ["tools", "structured_outputs"],
+                "supported_sampling_parameters": ["max_tokens"],
+                "pricing": {
+                    "prompt": "0.0000011",
+                    "completion": "0.0000033",
+                    "input_cache_read": "0.000000033"
+                },
+                "reasoning": {
+                    "levels": ["low", "medium", "high"],
+                    "default_level": null,
+                    "thinking_off": false,
+                    "budget_enforced": false,
+                    "thinking_ceiling_tokens": 65536
+                },
+                "datacenters": [{"country_code": "US"}]
+            },
+            {
+                "id": "kimi-k3.1-pro",
+                "object": "model",
+                "created": 1798502400,
+                "owned_by": "runanywhere",
+                "name": "Kimi K3.1 Pro",
+                "description": "Kimi K3.1 Pro with a 1,048,576-token context window. Thinking is on by default; reasoning_effort none turns it off.",
+                "hugging_face_id": "moonshotai/Kimi-K3.1-Pro",
+                "quantization": "mxfp4",
+                "context_length": 1048576,
+                "max_input_tokens": 1048576,
+                "max_output_length": 65536,
+                "max_output_tokens": 65536,
+                "mode": "chat",
+                "input_modalities": ["text"],
+                "output_modalities": ["text"],
+                "supported_features": ["tools", "json_mode", "structured_outputs", "reasoning"],
+                "supported_sampling_parameters": ["temperature", "max_tokens"],
+                "pricing": {
+                    "prompt": "0.0000025",
+                    "completion": "0.0000125",
+                    "input_cache_read": "0.00000025"
+                },
+                "reasoning": {
+                    "levels": ["minimal", "low", "medium", "high", "xhigh", "max"],
+                    "default_level": null,
+                    "thinking_off": true,
+                    "budget_enforced": false,
+                    "thinking_ceiling_tokens": 65536
+                },
+                "datacenters": [{"country_code": "US"}]
+            },
+            {
+                "id": "minimax-m3.1-flash",
+                "object": "model",
+                "created": 1798502400,
+                "owned_by": "runanywhere",
+                "name": "MiniMax M3.1 Flash",
+                "description": "MiniMax M3.1 Flash with a 1,000,000-token context window. It always reasons and does not show its reasoning.",
+                "hugging_face_id": "MiniMaxAI/MiniMax-M3.1-Flash",
+                "quantization": "mxfp8",
+                "context_length": 1000000,
+                "max_input_tokens": 1000000,
+                "max_output_length": 131072,
+                "max_output_tokens": 131072,
+                "mode": "chat",
+                "input_modalities": ["text"],
+                "output_modalities": ["text"],
+                "supported_features": ["tools", "structured_outputs"],
+                "supported_sampling_parameters": ["max_tokens"],
+                "pricing": {
+                    "prompt": "0.00000016",
+                    "completion": "0.00000064",
+                    "input_cache_read": "0.000000016"
+                },
+                "reasoning": {
+                    "levels": ["low", "medium", "high", "xhigh", "max"],
+                    "default_level": null,
+                    "thinking_off": false,
+                    "budget_enforced": false,
+                    "thinking_ceiling_tokens": 131072
+                },
+                "datacenters": [{"country_code": "US"}]
+            }
+        ]
+    });
+
+    let parsed = contract::ModelList::from_json(&models_json).expect("model list parses");
+    assert_eq!(parsed.object, "list");
+    assert_eq!(parsed.data.len(), 6);
+
+    let ds1214 = &parsed.data[0];
+    assert_eq!(ds1214.id, "deepseek-v4.1-flash-1214");
+    assert_eq!(ds1214.created, Some(1798502400));
+    assert_eq!(ds1214.owned_by, "runanywhere");
+    assert_eq!(ds1214.quantization.as_deref(), Some("fp8"));
+    assert_eq!(
+        ds1214
+            .pricing
+            .as_ref()
+            .and_then(|p| p.input_cache_read.as_deref()),
+        Some("0.000000008")
+    );
+    assert_eq!(ds1214.datacenters.as_ref().map(|d| d.len()), Some(1));
+    assert_eq!(
+        ds1214.reasoning.as_ref().and_then(|r| r.default_level),
+        Some(contract::ModelReasoningLevel::KHigh)
+    );
+    assert_eq!(
+        ds1214.reasoning.as_ref().map(|r| r.thinking_ceiling_tokens),
+        Some(65536)
+    );
+
+    let ergo = &parsed.data[3];
+    assert_eq!(ergo.id, "ergo-1.0");
+    assert_eq!(ergo.context_length, Some(1000000));
+    assert_eq!(ergo.reasoning.as_ref().map(|r| r.thinking_off), Some(false));
+    assert_eq!(ergo.reasoning.as_ref().and_then(|r| r.default_level), None);
+
+    let kimi = &parsed.data[4];
+    assert_eq!(kimi.id, "kimi-k3.1-pro");
+    assert!(kimi
+        .reasoning
+        .as_ref()
+        .is_some_and(|r| r.levels.contains(&contract::ModelReasoningLevel::KXhigh)));
+
+    let catalog_json = serde_json::json!({
+        "pricing_version": "new-infra-2026-12-29.1",
+        "effective_from": "2026-12-29T00:00:00Z",
+        "models": [
+            {
+                "id": "ergo-1.0",
+                "display_name": "Ergo 1.0",
+                "input_per_mtok": 1100000,
+                "output_per_mtok": 3300000,
+                "cached_input_per_mtok": 33000,
+                "decisions_only": false,
+                "decisions_image_input": false
+            },
+            {
+                "id": "kimi-k3.1-pro",
+                "display_name": "Kimi K3.1 Pro",
+                "input_per_mtok": 2500000,
+                "output_per_mtok": 12500000,
+                "cached_input_per_mtok": 250000,
+                "cache_write_per_mtok": 2500000,
+                "decisions_only": false,
+                "decisions_image_input": false
+            }
+        ]
+    });
+    let catalog = contract::ModelCatalogResponse::from_json(&catalog_json).expect("catalog parses");
+    assert_eq!(catalog.pricing_version, "new-infra-2026-12-29.1");
+    assert_eq!(catalog.effective_from, "2026-12-29T00:00:00Z");
+    assert_eq!(catalog.models.len(), 2);
+    assert_eq!(catalog.models[0].id, "ergo-1.0");
+    assert_eq!(catalog.models[0].input_per_mtok, 1100000);
+    assert_eq!(catalog.models[0].cache_write_per_mtok, None);
+    assert_eq!(catalog.models[1].id, "kimi-k3.1-pro");
+    assert_eq!(catalog.models[1].output_per_mtok, 12500000);
+    assert_eq!(catalog.models[1].cache_write_per_mtok, Some(2500000));
+}

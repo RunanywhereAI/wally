@@ -135,9 +135,11 @@ harness; those surfaces refuse it and point back here.
 ## When something is wrong
 
 - **"not signed in"** — `wally account login`.
-- **"not available on this account"** — that model may need approval. Check
-  the model id first; if it is right and the model is gated, request access at
-  https://runwally.com/security/request. Do not log in again.
+- **"not available on this account"** — check the model id against
+  `wally models list --cloud`. Public catalogue models (including
+  `deepseek-v4.1-flash-uncensored` / `deepseek-v4.1-flash-1017-uncensored`) are
+  open to every account; private or dedicated models need a grant on the
+  account. Do not log in again.
 - **DeepSec or VVAH prerequisites missing** — install Node 18+ (DeepSec) or Python 3.11–3.14 (VVAH); see `docs/EDITORS.md`.
 - **"that key is not valid"** — the key was revoked or expired; `wally account login` again.
 - **opencode not installed** — `npm i -g opencode-ai`.

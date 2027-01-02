@@ -1,8 +1,44 @@
 # Models
 
-`wally models list --local` is the live list. `--cloud` lists the cloud models on your account, and `--all` shows both.
+`wally models list --local` is the live local list. `wally models list --cloud`
+reads the live hosted catalogue (`GET /v1/models` and `GET /v1/models/catalog`)
+for your signed-in account, and `--all` shows both.
 
-This table groups models by publisher; the id you pull depends on the engine
+### Cloud
+
+Hosted models are fetched live from the console — `wally` does not hard-code the
+hosted lineup. Every public hosted model runs with zero data retention (prompts
+and outputs are not stored).
+
+The current public lineup (prices per million tokens in US dollars, from
+`GET /v1/models`):
+
+| Id | Name | Context / max out | Input / output / cached ($/1M) |
+|---|---|---:|---:|
+| `deepseek-v4-flash-0731` | DeepSeek V4 Flash 0731 | 1,048,576 / 65,536 | $0.293 / $0.88 / $0.0093 |
+| `deepseek-v4-pro-fast` | DeepSeek V4 Pro (Fast) | 1,048,576 / 65,536 | $1.68 / $3.38 / $0.14 |
+| `deepseek-v4.1-flash` | DeepSeek V4.1 Flash | 1,048,576 / 65,536 | $0.275 / $1.20 / $0.006 |
+| `deepseek-v4.1-flash-1017` | DeepSeek V4.1 Flash 1017 | 1,048,576 / 65,536 | $0.195 / $1.00 / $0.006 |
+| `deepseek-v4.1-flash-1017-uncensored` | DeepSeek V4.1 Flash 1017 Uncensored | 262,144 / 131,072 | $0.23 / $0.90 / $0.0225 |
+| `deepseek-v4.1-flash-1214` | DeepSeek V4.1 Flash 1214 | 1,048,576 / 65,536 | $0.375 / $1.50 / $0.008 |
+| `deepseek-v4.1-flash-fast` | DeepSeek V4.1 Flash (Fast) | 1,048,576 / 65,536 | $0.275 / $1.20 / $0.006 |
+| `deepseek-v4.1-flash-uncensored` | DeepSeek V4.1 Flash Uncensored | 262,144 / 131,072 | $0.23 / $0.90 / $0.0225 |
+| `ergo-1.0` | Ergo 1.0 | 1,000,000 / 65,536 | $1.10 / $3.30 / $0.033 |
+| `glm-5.3-fast` | GLM-5.3 (Fast) | 1,048,576 / 131,072 | $1.40 / $4.40 / $0.26 |
+| `glm-5.3-flash` | GLM-5.3 Flash | 1,048,576 / 131,072 | $0.15 / $0.50 / $0.03 |
+| `kimi-k3` | Kimi K3 | 1,048,576 / 65,536 | $2.925 / $15.00 / $0.30 |
+| `kimi-k3.1-pro` | Kimi K3.1 Pro | 1,048,576 / 65,536 | $2.50 / $12.50 / $0.25 |
+| `minimax-m3` | MiniMax M3 | 524,287 / 131,072 | $0.30 / $1.20 / $0.06 |
+| `minimax-m3.1-flash` | MiniMax M3.1 Flash | 1,000,000 / 131,072 | $0.16 / $0.64 / $0.016 |
+
+`deepseek-v4.1-flash-1017-uncensored` is an alias for
+`deepseek-v4.1-flash-uncensored`; both are open to every Wally account. Treat
+`wally models list --cloud` or `GET /v1/models` as authoritative for your
+account.
+
+### Local
+
+This table groups local models by publisher; the id you pull depends on the engine
 you want:
 
 - `wally models pull <id>`: the llama.cpp / GGUF build (macOS, Windows x64, Linux).
