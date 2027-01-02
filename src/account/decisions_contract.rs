@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 /// SHA-256 of contracts/wally-decisions-public-v1.openapi.json this file was built from.
 pub const CONTRACT_SHA256: &str =
-    "d64858479015fc7ec022e93cccc8add93dafa998488fecd210bfbcf6f51b9693";
+    "de345786d57c15362e910340535bd4e58964bc0f0d8368bafcd856497b40dc4d";
 
 /// SHA-256 of contracts/wally-decisions-public-v1.legacy.openapi.json, the legacy slice merged in.
 pub const LEGACY_CONTRACT_SHA256: &str =
@@ -46,6 +46,7 @@ pub enum ErrorCode {
     KUnattributedKey,
     KInternal,
     KBadGateway,
+    KUpstreamUnavailable,
     KDraining,
     KSpoolUnhealthy,
     KCold,
@@ -81,6 +82,7 @@ impl ErrorCode {
             ErrorCode::KUnattributedKey => "unattributed_key",
             ErrorCode::KInternal => "internal",
             ErrorCode::KBadGateway => "bad_gateway",
+            ErrorCode::KUpstreamUnavailable => "upstream_unavailable",
             ErrorCode::KDraining => "draining",
             ErrorCode::KSpoolUnhealthy => "spool_unhealthy",
             ErrorCode::KCold => "cold",
@@ -116,6 +118,7 @@ impl ErrorCode {
             "unattributed_key" => Ok(ErrorCode::KUnattributedKey),
             "internal" => Ok(ErrorCode::KInternal),
             "bad_gateway" => Ok(ErrorCode::KBadGateway),
+            "upstream_unavailable" => Ok(ErrorCode::KUpstreamUnavailable),
             "draining" => Ok(ErrorCode::KDraining),
             "spool_unhealthy" => Ok(ErrorCode::KSpoolUnhealthy),
             "cold" => Ok(ErrorCode::KCold),

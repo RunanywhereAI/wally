@@ -59,10 +59,12 @@ Code's and Claude Desktop's effort setting, Claude Code's thinking switch
 `max`, OpenCode's variants (`ctrl+t`, or `-m runanywhere/<model>#<level>`), and
 DeepSeek Harness's Effort control. Which levels a model offers, and which one
 it runs at when you pick none, come from the console's `/v1/models` `reasoning`
-block, never from a list in wally: GLM 5.3 Flash low / high / max, DeepSeek
-V4.1 Flash low / high / xhigh / max, Muse Spark minimal to xhigh, and MiMo only
-on or off. OpenCode gets every level as a variant, a `none` variant where the
-model can stop thinking, and the model's default as its starting level.
+block, never from a list in wally: for example, DeepSeek V4.1 Flash 1214 and
+Kimi K3.1 Pro offer minimal to max with `none` to turn thinking off, MiniMax
+M3.1 Flash offers low to max (always thinking), and Ergo 1.0 offers low, medium
+and high (always thinking). OpenCode gets every level as a variant, a `none`
+variant where the model can stop thinking, and the model's default as its
+starting level.
 DeepSeek Harness shows the levels with "Provider default" first: its pi-ai
 adapter takes one default for every model on a route and refuses a request
 whose model lacks it, so wally leaves the default to the endpoint, which runs
@@ -243,7 +245,7 @@ wally in between, sets a model's reasoning with the request field
 
 ```json
 "reasoning": {
-  "levels": ["low", "high", "xhigh", "max"],
+  "levels": ["minimal", "low", "medium", "high", "max"],
   "default_level": "high",
   "thinking_off": true
 }
@@ -267,13 +269,14 @@ OpenCode needs each level declared as a variant, or it offers no choice. In
         "apiKey": "{env:RUNANYWHERE_API_KEY}"
       },
       "models": {
-        "deepseek-v4.1-flash": {
+        "deepseek-v4.1-flash-1214": {
           "reasoning": true,
           "options": { "reasoningEffort": "high" },
           "variants": {
+            "minimal": { "reasoningEffort": "minimal" },
             "low": { "reasoningEffort": "low" },
+            "medium": { "reasoningEffort": "medium" },
             "high": { "reasoningEffort": "high" },
-            "xhigh": { "reasoningEffort": "xhigh" },
             "max": { "reasoningEffort": "max" },
             "none": { "reasoningEffort": "none" }
           }
@@ -286,8 +289,8 @@ OpenCode needs each level declared as a variant, or it offers no choice. In
 
 `options.reasoningEffort` is the starting level and a variant overrides it:
 cycle with `ctrl+t`, or name one with `opencode run -m
-runanywhere/deepseek-v4.1-flash#max`. Repeat the block for each model with that
-model's `levels`, and leave `none` out where `thinking_off` is false. (A
+runanywhere/deepseek-v4.1-flash-1214#max`. Repeat the block for each model with
+that model's `levels`, and leave `none` out where `thinking_off` is false. (A
 `#variant` in the config's own `model` key is ignored, which is why the
 default goes in `options`.)
 
@@ -306,8 +309,8 @@ sends:
         compat:
           supportsDeveloperRole: false
         models:
-          - id: deepseek-v4.1-flash
-            reasoningEfforts: { low: low, high: high, xhigh: xhigh, max: max }
+          - id: deepseek-v4.1-flash-1214
+            reasoningEfforts: { minimal: minimal, low: low, medium: medium, high: high, max: max, none: none }
 ```
 
 Any other OpenAI-compatible client sends the field itself, for example
@@ -417,10 +420,12 @@ account.
 
 ### Models that need approval
 
-Some models need approval before an account can use them. If a model is not on
-your account's list, wally says so. That can also mean a mistyped or nonexistent
-id: check the id against `GET /v1/models` first, and request access at
-https://runwally.com/security/request only if the model is gated.
+Every public model in the Wally catalogue — including the security model
+(`deepseek-v4.1-flash-uncensored` and its alias
+`deepseek-v4.1-flash-1017-uncensored`) — is open to every Wally account, with
+zero data retention. Private or dedicated models still need a grant on your
+account. If a model is not on your account's list, wally says so; check the id
+against `wally models list --cloud` or `GET /v1/models` first.
 
 ## Security tools
 

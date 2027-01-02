@@ -378,6 +378,7 @@
           "unattributed_key",
           "internal",
           "bad_gateway",
+          "upstream_unavailable",
           "draining",
           "spool_unhealthy",
           "cold",
@@ -606,7 +607,7 @@
         "type": "object"
       },
       "ServerTiming": {
-        "description": "W3C Server-Timing. As a HEADER it carries pre-stream phases only, for example the gateway's authorize call and the sidecar's ra-queue (time waiting for a seat) and ra-admit (the sidecar's own work before the request reached the model). Time to first token is never in the header, because it is not known when the headers are sent; on a streaming response it arrives as a Server-Timing TRAILER named ra-ttft, after the last SSE frame. Metric names are not a closed set: ignore a name you do not know, and treat the trailer as optional.",
+        "description": "W3C Server-Timing. As a HEADER it carries pre-stream phases only. Time to first token is never in the header, because it is not known when the headers are sent; on a streaming response it arrives as a Server-Timing TRAILER named ra-ttft, after the last SSE frame. Metric names are not a closed set: ignore a name you do not know, and treat the trailer as optional.",
         "maxLength": 1024,
         "minLength": 1,
         "type": "string"
@@ -1325,7 +1326,7 @@
     "source_schemas": {
       "error": {
         "path": "public/error.schema.json",
-        "sha256": "039c2486e4656d05d7478918111cb2b9bbc21cdfc46953b4680629849c6d4d15"
+        "sha256": "d28ac5622268c93e4cce9fb7a643c07988055fbe418bec2be1cb472494a40550"
       },
       "request": {
         "path": "public/decisions_request.schema.json",

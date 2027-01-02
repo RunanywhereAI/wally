@@ -11,7 +11,7 @@ use serde_json::Value;
 
 /// SHA-256 of contracts/wally-cli-v1.openapi.json this file was built from.
 pub const CONTRACT_SHA256: &str =
-    "61bec6a77db0c13dc3d9a0198ba681fff9870367ac14048789963640c88131ce";
+    "6a9e96a22516af7026d0d8c9530ea9c55aeac3cefef52e30be87debf2921c3bb";
 
 /// SHA-256 of contracts/wally-cli-v1.legacy.openapi.json, the legacy slice merged in.
 pub const LEGACY_CONTRACT_SHA256: &str =
