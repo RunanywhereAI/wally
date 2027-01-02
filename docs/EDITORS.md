@@ -310,7 +310,7 @@ sends:
           supportsDeveloperRole: false
         models:
           - id: deepseek-v4.1-flash-1214
-            reasoningEfforts: { minimal: minimal, low: low, medium: medium, high: high, max: max, none: none }
+            reasoningEfforts: { minimal: minimal, low: low, medium: medium, high: high, max: max }
 ```
 
 Any other OpenAI-compatible client sends the field itself, for example
