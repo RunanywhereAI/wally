@@ -97,8 +97,32 @@ fn count(object: &Value, key: &str, fallback: i32) -> i32 {
         .unwrap_or(fallback)
 }
 
-/// A string, or the concatenation of an array's `type: "text"` blocks; drops
-/// anything else (images, etc.) the same way the C++ does.
+/// What a text or document block says. Chat completions has no part for a
+/// document: a plain-text one is its text, and any other (Claude Code's Read
+/// tool returns a PDF as one) is a note saying it was omitted, so the model is
+/// not left to guess at a file it was told was read. None for other blocks.
+fn block_text(block: &Value) -> Option<String> {
+    match field(block, "type").as_str() {
+        "text" => Some(field(block, "text")),
+        "document" => {
+            let source = block.get("source").unwrap_or(&Value::Null);
+            let text = match field(source, "type").as_str() {
+                "text" => field(source, "data"),
+                "content" if has_image(&source["content"]) => format!(
+                    "{}\n[images in this document omitted]",
+                    flatten_content(&source["content"])
+                ),
+                "content" => flatten_content(&source["content"]),
+                _ => "[document omitted: this model does not take PDF input]".to_string(),
+            };
+            Some(format!("\n{text}\n"))
+        }
+        _ => None,
+    }
+}
+
+/// A string, or the concatenation of what an array's blocks say
+/// (`block_text`); drops anything else (images, etc.).
 fn flatten_content(content: &Value) -> String {
     if let Some(s) = content.as_str() {
         return s.to_string();
@@ -106,13 +130,7 @@ fn flatten_content(content: &Value) -> String {
     let Some(arr) = content.as_array() else {
         return String::new();
     };
-    let mut text = String::new();
-    for block in arr {
-        if block.is_object() && field(block, "type") == "text" {
-            text.push_str(&field(block, "text"));
-        }
-    }
-    text
+    arr.iter().filter_map(block_text).collect()
 }
 
 /// An Anthropic image block as an OpenAI `image_url` part: a data URL for a
@@ -158,9 +176,8 @@ fn message_content(content: &Value) -> Value {
         .into_iter()
         .flatten()
         .filter_map(|block| match field(block, "type").as_str() {
-            "text" => Some(json!({"type": "text", "text": field(block, "text")})),
             "image" => image_part(block),
-            _ => None,
+            _ => block_text(block).map(|text| json!({"type": "text", "text": text})),
         })
         .collect();
     Value::Array(parts)
@@ -855,7 +872,7 @@ fn estimate_content_chars(content: &Value) -> usize {
             continue;
         }
         match field(block, "type").as_str() {
-            "text" => chars += field(block, "text").len(),
+            "text" | "document" => chars += block_text(block).map_or(0, |text| text.len()),
             "tool_result" => {
                 if let Some(inner) = block.get("content") {
                     chars += estimate_content_chars(inner);
@@ -1581,6 +1598,49 @@ mod tests {
                 {"type": "image_url", "image_url": {"url": format!("data:image/png;base64,{PNG}")}},
                 {"type": "image_url", "image_url": {"url": "https://example.test/a.png"}}
             ])
+        );
+    }
+
+    /// Claude Code's Read tool returns a PDF as "PDF file read: ..." and a
+    /// document block. The model is told the PDF did not come with it, in a
+    /// tool result, beside a picture and in a turn that is only the PDF;
+    /// a plain-text document is its text.
+    #[test]
+    fn a_document_reaches_the_model_as_its_text_or_a_note() {
+        let pdf = json!({"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": "JVBERi0xLjQK"}});
+        let txt = json!({"type": "document", "title": "a.txt", "source": {"type": "text", "media_type": "text/plain", "data": "total: 42"}});
+        let blocks = json!({"type": "document", "source": {"type": "content", "content": [{"type": "text", "text": "tax: 7"}]}});
+        let request = json!({"messages": [
+            {"role": "user", "content": [txt, blocks, {"type": "text", "text": "what is the total?"}]},
+            {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": [
+                {"type": "text", "text": "PDF file read: a.pdf (9 bytes)"}, pdf.clone()
+            ]}]},
+            {"role": "user", "content": [{"type": "text", "text": "and this?"}, png_block(), pdf.clone()]},
+            {"role": "user", "content": [pdf]}
+        ]});
+        let note = "\n[document omitted: this model does not take PDF input]\n";
+        let messages = &request_to_openai(&request, "glm-5.3-flash")["messages"];
+        assert_eq!(
+            messages[0]["content"],
+            "\ntotal: 42\n\ntax: 7\nwhat is the total?"
+        );
+        assert_eq!(
+            messages[1]["content"],
+            format!("PDF file read: a.pdf (9 bytes){note}")
+        );
+        assert_eq!(
+            messages[2]["content"][2],
+            json!({"type": "text", "text": note})
+        );
+        assert_eq!(messages[3], json!({"role": "user", "content": note}));
+        assert_eq!(
+            estimate_request_tokens(&json!({"messages": [request["messages"][3]]})),
+            estimate_tokens_from_chars(note.len())
+        );
+        let mixed = json!({"type": "document", "source": {"type": "content", "content": [{"type": "text", "text": "tax: 7"}, png_block()]}});
+        assert_eq!(
+            message_content(&json!([mixed])),
+            "\ntax: 7\n[images in this document omitted]\n"
         );
     }
 
